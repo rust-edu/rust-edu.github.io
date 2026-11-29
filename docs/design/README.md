@@ -36,5 +36,5 @@ A research note collects the facts that a plan stands on.
 ## Where these notes go
 
 The [generator guide](../../generator/docs/generator.md), plans 0002 and 0004, and their research live in
-`generator/docs/`. Plan 0003 stays with the website. Plan 0005 tracks the remaining workspace and build
+`generator/docs/`. Plans 0003 and 0005 stay here with the website. Plan 0005 tracks the remaining workspace and build
 changes for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
