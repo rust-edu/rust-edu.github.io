@@ -1,7 +1,8 @@
 # Plan 0005 — Separate the generator from the website content
 
-**Date:** 2026-11-26 · **Status:** proposed · **Issue:**
-[#17](https://github.com/rust-edu/rust-edu.github.io/issues/17)
+Proposed on 2026-11-26 and reviewed in [PR #24](https://github.com/rust-edu/rust-edu.github.io/pull/24)
+for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
+The feed tests are independent of the website and the generator documentation has moved. The workspace move is next.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a
@@ -12,10 +13,10 @@ The existing `edu-site` package already provides the `edu` binary and the librar
 The work is to give those four crates their own workspace directory and release process, make
 their tests independent of rust-edu.org, and let the website choose which release to use.
 
-The first decision for maintainers is whether to adopt the same-repository layout. If they accept
-it, align the title and remaining checklist in issue #17 with that decision and open the move PR.
+Maintainers accepted the same-repository layout for the initial move. Bart Massey requested a separate
+repository once the generator works independently. [Maintainer follow-up](https://github.com/rust-edu/rust-edu.github.io/pull/24#issuecomment-7202075215)
 
-## 1. Move the workspace in one pull request
+## 1. Move the documentation and workspace
 
 - Move `Cargo.toml`, `Cargo.lock`, `clippy.toml`, `rustfmt.toml`, the four crates and their tests
   to `generator/`. Moving `clippy.toml` and `rustfmt.toml` with the workspace keeps test lint
@@ -29,15 +30,12 @@ it, align the title and remaining checklist in issue #17 with that decision and 
   flag). Add an allowlist `generator/.dockerignore` (`*`, `!Cargo.toml`, `!Cargo.lock`,
   `!clippy.toml`, `!rustfmt.toml`, `!crates`) so passing `generator/` as a Docker build context
   never uploads host `generator/target/` artifacts.
-- Move [generator.md](../generator.md), [Plan 0002](Plan-0002—Own-Markdown-Site-Generator.md),
-  [Plan 0004](Plan-0004—Minifier-Crate.md) and the six [research notes](README.md#research) into
-  `generator/docs/`. Fix relative links across the boundary (including `docs/design/README.md` and
-  `Plan 0004`'s links to [Plan 0003](Plan-0003—Visual-Refresh-and-Page-Speed.md)), update human
-  guides, and keep root [`AGENTS.md`](../../AGENTS.md) (imported by `.claude/CLAUDE.md` and
-  `.gemini/settings.json`) aligned while placing generator-specific rules where standalone
-  contributors also see them. The site keeps `content/`, `layouts/`, `static/`, `site.yaml`,
-  `urls.yaml`, the editing guides, [Plan 0003](Plan-0003—Visual-Refresh-and-Page-Speed.md) and
-  this plan.
+- The [generator guide](../../generator/docs/generator.md), [Plan 0002](../../generator/docs/design/Plan-0002—Own-Markdown-Site-Generator.md),
+  [Plan 0004](../../generator/docs/design/Plan-0004—Minifier-Crate.md) and the six [research notes](README.md#research)
+  now live in `generator/docs/`. When the workspace moves, update the human guides and root
+  [`AGENTS.md`](../../AGENTS.md), and place generator-specific rules where standalone contributors can find them.
+  The site keeps `content/`, `layouts/`, `static/`, `site.yaml`, `urls.yaml`, the editing guides,
+  [Plan 0003](Plan-0003—Visual-Refresh-and-Page-Speed.md) and this plan.
 - Update the root `Makefile`, `Dockerfile`, `.dockerignore` and `.gitignore` (`/generator/target/`
   in addition to `/target`). Because `edu` reads `.`, root `Makefile` commands must invoke Cargo
   from the repository root with `--manifest-path generator/Cargo.toml` (not `cd generator && cargo run`),
@@ -46,13 +44,10 @@ it, align the title and remaining checklist in issue #17 with that decision and 
   `rust-toolchain.toml` at the root (where native builds and Dependabot's `rust` group read it),
   the four-package zero-source lockfile guard, the digest-pinned base image and the
   `FROM check AS live` gate.
-- Decouple the production feed test in `crates/site/src/build.rs`, which currently walks two
-  directories up (`ancestors().nth(2)`) to build rust-edu.org. Assert canonical feed and entry
-  `<id>` / `<guid>` preservation alongside rebased `<link rel="alternate">` URLs on the existing
-  `feed` fixture inside `generator/`. Add an explicit site check (run by both `make check` and the
-  Docker `check` stage) that builds the real site with `--drafts --base-url https://example.github.io/rust-edu/`
-  into a temporary folder and verifies that `atom.xml` IDs and `rss.xml` GUIDs keep
-  `https://rust-edu.org` while alternate links rebase under `/rust-edu`.
+- The generator now tests canonical feed IDs and rebased alternate links against its own fixture.
+  The [website feed check](../../tests/check-feed-ids.sh) builds the real site for a fork URL and verifies
+  that Atom IDs and RSS GUIDs keep the production address while alternate links use the fork address.
+  Both `make check` and the Docker `check` stage run it. [PR #36](https://github.com/rust-edu/rust-edu.github.io/pull/36)
 
 **Ready to merge when** `make check` and `make ci` pass, the generator suite (`fmt`, `clippy`,
 `test`) runs in a temporary copy containing only `generator/` and `rust-toolchain.toml` (no website
@@ -177,7 +172,7 @@ a docs-only change runs guards/checks cleanly without hanging required status ch
 or shared-tooling change runs both jobs. A broken site link must fail the site job with a PR line
 annotation, and a failing parser test must fail the generator job.
 
-## Repository history and a possible future split
+## Repository history and the later repository split
 
 Use ordinary move commits on a branch. This preserves existing commit, issue, PR and security
 advisory references and gives future generator changes a clean path (`git log -- generator/` after
@@ -188,7 +183,7 @@ community resource PRs #3 and #9), added `layouts/`, `site.yaml`, `urls.yaml`, `
 Sass and submodule. Dropping or reverting `cd5d5e0` would lose the site migration itself; stripping
 generator history requires path-based tree filtering across `cd5d5e0..main`.
 
-If maintainers later want a dedicated `rust-edu` repository, they can export `generator/` (with or
+Once the workspace, release pin and separate checks are working, maintainers can export `generator/` (with or
 without filtered `generator/` history) at a reviewed tag, verify `cargo test`, `cargo install` and
 library git dependencies there, and switch the website's fetch source and `generator.rev` pin in
 one PR (still fetching on the host/runner before Docker's `--network=none` stages and verifying the
