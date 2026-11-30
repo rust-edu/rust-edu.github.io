@@ -5,36 +5,40 @@
 # The crates of this repository, in the order of `sort`: the only names that Cargo.lock may list.
 # A new crate of our own is added here on purpose.
 CRATES := edu-markdown edu-site edu-template edu-yaml
+MANIFEST := generator/Cargo.toml
+LOCKFILE := generator/Cargo.lock
+# The feed check changes directory before invoking edu.
+EDU := cargo run --manifest-path "$(CURDIR)/$(MANIFEST)" --locked --offline -p edu-site --
 
 check: guards ## Check the guards, format and lint, check every page and link, then run the tests
-	cargo fmt --all --check
-	cargo clippy --workspace --all-targets --locked -- -D warnings
-	cargo run --locked -p edu-site -- check
-	sh tests/check-feed-ids.sh cargo run --manifest-path "$$(pwd)/Cargo.toml" --locked --offline -p edu-site --
-	cargo test --workspace --locked
+	cargo fmt --manifest-path $(MANIFEST) --all --check
+	cargo clippy --manifest-path $(MANIFEST) --workspace --all-targets --locked --offline -- -D warnings
+	$(EDU) check
+	sh tests/check-feed-ids.sh $(EDU)
+	cargo test --manifest-path $(MANIFEST) --workspace --locked --offline
 
 # The rules of README.md that neither cargo nor the Docker build can check. An error has the shape
 # of an error of `edu check`, `file:line:col: error: …`, which ci.yml shows on that line of a pull
 # request.
-guards: guard-lock guard-live guard-rust ## Check Cargo.lock, the live stage and the Rust version
+guards: guard-lock guard-live guard-rust ## Check the generator lockfile, the live stage and the Rust version
 
-# Cargo.lock lists only crates of this repository. A crate copied into crates/ has no source line,
+# Cargo.lock lists only crates of this repository. A crate copied into generator/crates/ has no source line,
 # so the names are checked too.
 guard-lock:
-	@if [ ! -f Cargo.lock ]; then \
-	  echo "Cargo.lock:1:1: error: there is no Cargo.lock" >&2; \
+	@if [ ! -f "$(LOCKFILE)" ]; then \
+	  echo "$(LOCKFILE):1:1: error: there is no $(LOCKFILE)" >&2; \
 	  exit 1; \
 	fi
-	@lines=$$(grep -n '^source = ' Cargo.lock | cut -d: -f1); \
+	@lines=$$(grep -n '^source = ' "$(LOCKFILE)" | cut -d: -f1); \
 	for line in $$lines; do \
-	  echo "Cargo.lock:$$line:1: error: Cargo.lock lists a crate from a registry or git; the generator uses the Rust standard library only" >&2; \
+	  echo "$(LOCKFILE):$$line:1: error: Cargo.lock lists a crate from a registry or git; the generator uses the Rust standard library only" >&2; \
 	done; \
 	[ -z "$$lines" ]
-	@crates=$$(sed -n 's/^name = "\(.*\)"$$/\1/p' Cargo.lock | LC_ALL=C sort | tr '\n' ' '); \
-	packages=$$(grep -c '^\[\[package\]\]$$' Cargo.lock); \
-	echo "Cargo.lock: $$crates"; \
+	@crates=$$(sed -n 's/^name = "\(.*\)"$$/\1/p' "$(LOCKFILE)" | LC_ALL=C sort | tr '\n' ' '); \
+	packages=$$(grep -c '^\[\[package\]\]$$' "$(LOCKFILE)"); \
+	echo "$(LOCKFILE): $$crates"; \
 	if [ "$$crates" != "$(CRATES) " ] || [ "$$packages" != $(words $(CRATES)) ]; then \
-	  echo "Cargo.lock:1:1: error: Cargo.lock lists a crate other than $(CRATES); the generator uses the Rust standard library only" >&2; \
+	  echo "$(LOCKFILE):1:1: error: Cargo.lock lists a crate other than $(CRATES); the generator uses the Rust standard library only" >&2; \
 	  exit 1; \
 	fi
 
@@ -65,4 +69,4 @@ preview: ## Build the site with its drafts into preview/, as CI does for each pu
 	docker build --target preview -o preview .
 
 serve: ## Serve the site with its drafts at http://127.0.0.1:1111, until stopped
-	cargo run --locked -p edu-site -- serve --drafts
+	$(EDU) serve --drafts

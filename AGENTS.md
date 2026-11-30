@@ -26,8 +26,9 @@ written in Rust using only the standard library.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
 - `urls.yaml`: `keep` (preserved public paths checked by `edu check`) and `redirects` (`from` / `to` pairs).
-- `crates/`: Workspace of four `std`-only crates: `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template`
-  (`edu-template`) and `site` (`edu-site`, binary `edu` with `check`, `build`, `serve`).
+- [`generator/`](generator/README.md): Cargo workspace with four `std`-only crates under `generator/crates/`:
+  `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template` (`edu-template`) and `site` (`edu-site`, binary
+  `edu` with `check`, `build`, `serve`).
 - `generator/docs/`: The generator guide, design plans and supporting research.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
@@ -35,9 +36,9 @@ written in Rust using only the standard library.
 
 ## Commands and workflow
 
-- `make check`: Runs `make guards`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-  `cargo run --locked -p edu-site -- check`, and `cargo test --workspace --locked`. **Must pass before a change is done.**
-- `make guards`: Verifies `Cargo.lock` contains only our four crates with no external `source`, `Dockerfile` has
+- `make check` from the repository root runs the guards, checks formatting, lints the workspace, checks the website
+  and its fork feed URLs, then runs the workspace tests. **Must pass before a change is done.**
+- `make guards`: Verifies `generator/Cargo.lock` contains only our four crates with no external `source`, `Dockerfile` has
   `FROM check AS live`, and `Dockerfile` + `rust-toolchain.toml` pin the same Rust version.
 - `make ci` / `make preview`: Runs the full PR check (including reproducibility diff of two builds) and draft preview
   build inside the digest-pinned Docker image.
@@ -83,9 +84,11 @@ written in Rust using only the standard library.
   moving or removing any page or file, check `urls.yaml`: move old page URLs to `redirects` (`from` / `to`) or
   deliberately remove from `keep`.
 
-## Generator (`crates/`)
+## Generator (`generator/`)
 
-- **Standard library only.** Do not add any external or extra workspace crate (`Cargo.lock` lists only `edu-markdown`,
+- Run Cargo workspace checks in `generator/`. To check or build this website through Cargo, stay at the repository
+  root and pass `--manifest-path generator/Cargo.toml`. The `edu` CLI reads the site in its working directory.
+- **Standard library only.** Do not add any external or extra workspace crate (`generator/Cargo.lock` lists only `edu-markdown`,
   `edu-site`, `edu-template`, `edu-yaml`).
 - **No `unsafe`** (`unsafe_code = "forbid"`).
 - **No panics on input.** Return `Result` errors; never call `unwrap`, `expect` or `panic!` outside tests.
@@ -94,8 +97,8 @@ written in Rust using only the standard library.
 - **Enums over strings.** Model closed sets as enums and match every variant exhaustively. Do not match on marker
   strings or re-scan already parsed bytes, and give error kinds dedicated enum variants rather than `&'static str`
   tags. Use `_` wildcard arms only when matching open input text being parsed.
-- **Stable Markdown output.** Update `crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
-- **Tests with each change**, in the crate's `tests/` folder and `crates/site/tests/sites/` fixture sites.
+- **Stable Markdown output.** Update `generator/crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
+- **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
 
 ## Build and deploy
 

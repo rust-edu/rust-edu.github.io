@@ -14,7 +14,7 @@ generator, written in Rust with only the standard library, builds them.
 | Write a news post, the site's blog | [docs/new-post.md](docs/new-post.md) |
 | Change another page, or add a resource | [docs/editing.md](docs/editing.md) |
 | Run, check, preview or deploy the site | this file |
-| Understand or change the generator in `crates/` | [generator guide](generator/docs/generator.md) |
+| Understand or change the generator in `generator/` | [generator guide](generator/docs/generator.md) |
 | Look up why the site is built this way | [docs/design/](docs/design/README.md): plans and research notes, a record and not a guide |
 
 To report a suspected vulnerability in the site, generator, or deployment workflow, see the [security policy](SECURITY.md).
@@ -54,13 +54,13 @@ With Rust installed, `make serve` does the same.
 | `static/` | The images and `style.css`, the whole stylesheet: plain CSS with its colors in token blocks at the top, light and dark |
 | `site.yaml` | The site's address, title and description, and the menu, next-step (`hero`) and footer links |
 | `urls.yaml` | The addresses that other sites may link to (`keep`) and the addresses that redirect elsewhere (`redirects`) |
-| `crates/` | The generator: `yaml`, `markdown`, `template` and `site`, which has the `edu` binary |
+| [`generator/`](generator/README.md) | The Cargo workspace, its four crates and their tests, plus the generator guide and design history |
 | `docs/` | The contributor guides above, [docs/design/](docs/design/README.md) (plans and research notes), and [docs/ai/](docs/ai/README.md) (AI policy and LLM specs) |
 | `public/`, `site/`, `preview/` | Build output, ignored by git. Never edit it. |
 
 ## 🦀 The Generator
-A small generator in `crates/`, four crates on the Rust standard library alone, checks every page and link and
-builds the site. [generator guide](generator/docs/generator.md) explains how it works and gives the rules of a change to it.
+The four crates in `generator/` use the Rust standard library to check pages and links and build the site.
+To install `edu` or use its library from another project, see the [generator README](generator/README.md).
 
 ## 🔧 Checking and Deploying
 
@@ -70,7 +70,7 @@ Each job is one command of the `Makefile`:
 | Command | What it does |
 |---|---|
 | `make check` | Runs the guards, checks format and lint, checks every page and link, then runs the tests. It needs Rust, and it must pass before a change is done. |
-| `make guards` | Checks three rules that the build cannot see: `Cargo.lock` lists only our crates, the live stage is `FROM check`, and the `Dockerfile` and `rust-toolchain.toml` name the same Rust. |
+| `make guards` | Checks three rules that the build cannot see: `generator/Cargo.lock` lists only our crates, the live stage is `FROM check`, and the `Dockerfile` and `rust-toolchain.toml` name the same Rust. |
 | `make ci` | Runs what CI runs on a pull request: the guards, then the same checks in CI's pinned Docker image, where the site is built twice to see that both builds are the same. It needs Docker. |
 | `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. It needs Docker. |
 | `make serve` | Serves the site with its drafts at <http://127.0.0.1:1111>, and builds it again on a reload after a change. It needs Rust, and runs until stopped. |
@@ -79,14 +79,14 @@ An error of the page check names the file, line and column of the mistake, usual
 weaken a check or a test to make it pass.
 
 With [Rust](https://www.rust-lang.org/tools/install) installed, `rust-toolchain.toml` selects the pinned toolchain,
-and the generator's commands run by themselves too:
+and these commands run from the website root:
 ```bash
-cargo run -p edu-site -- check
-cargo test
+cargo run --manifest-path generator/Cargo.toml --locked -p edu-site -- check
+cargo test --manifest-path generator/Cargo.toml --workspace --locked
 ```
 `edu build` writes the site into `public/`, for the `base_url` of `site.yaml` or for the address of `--base-url`:
 ```bash
-cargo run -p edu-site -- build
+cargo run --manifest-path generator/Cargo.toml --locked -p edu-site -- build
 ```
 
 ### Preview of a pull request
@@ -139,7 +139,7 @@ triggers the site deployment.
   both in one pull request.
 
 ## 🤖 AI Acknowledgement
-Most of the generator in `crates/`, its tests, the layouts, the stylesheet and the docs were written with Claude Code
+Most of the generator in `generator/crates/`, its tests, the layouts, the stylesheet and the docs were written with Claude Code
 (Anthropic), at the direction of Ken Esparta, who read each change in its pull request. [docs/ai/](docs/ai/README.md)
 has the whole acknowledgement, with the models and what each tool did, explains what is asked of a contributor who uses
 an AI tool, and lists the separate documentation written for LLMs.
