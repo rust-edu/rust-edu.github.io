@@ -3,7 +3,9 @@
 Proposed on 2026-11-26 and reviewed in [PR #24](https://github.com/rust-edu/rust-edu.github.io/pull/24)
 for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
 The four crates, their tests and the generator documentation now live under [`generator/`](../../generator/README.md).
-Releasing the generator and pinning the website are the next steps.
+The first release, [`generator-v0.1.0`](https://github.com/rust-edu/rust-edu.github.io/tree/generator-v0.1.0),
+points to the reviewed workspace merge from [PR #48](https://github.com/rust-edu/rust-edu.github.io/pull/48).
+Pinning the website to a release is the next step under [issue #29](https://github.com/rust-edu/rust-edu.github.io/issues/29).
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a
