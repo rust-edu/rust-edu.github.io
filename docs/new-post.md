@@ -4,7 +4,10 @@ For anyone who writes a post for the site's blog, <https://rust-edu.org/news/>. 
 [editing.md](editing.md); to run, check or deploy the site, see the [README](../README.md).
 
 A post is one Markdown file, and adding that file is all it takes: the news list and the feeds pick it up by
-themselves. You need a GitHub account, and nothing installed.
+themselves. For an ordinary post, just edit its Markdown file. The native preview uses the release already
+recorded in `generator.rev`. Maintainers update that file when adopting a generator release. [How native builds select the generator](../README.md#how-native-builds-select-the-generator).
+
+You need a GitHub account, and nothing installed.
 
 ## A whole post
 

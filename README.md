@@ -86,15 +86,19 @@ weaken a check or a test to make it pass.
 
 ### How native builds select the generator
 
-The committed `generator.rev` contains one full 40-character lowercase Git commit ID. Use `make guard-rev`
+The website and its generator share a repository. The pin lets maintainers choose when a generator change
+starts affecting how posts render locally. `generator.rev` records the exact release commit used by native website commands. For example,
+if you change the Markdown parser in `generator/`, `make serve-candidate` previews that edit and `make serve`
+previews the same content with the pinned release. When maintainers want the website to use the new parser,
+they update the pin in a pull request so reviewers can see exactly which release the website is adopting.
+
+The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` for `generator-v0.1.0`). Use `make guard-rev`
 to check its format and `make resolve-generator` to print the absolute path of its workspace. The resolver
 looks up the commit in local Git history, fetching it from `origin` only if it is missing (for example, in
 a fresh shallow clone). It extracts the commit's `generator/` into `.cache/generator/<commit>/` and checks
 the pinned lockfile. Once the commit and the Rust toolchain are available locally, native site builds work offline.
 
-An edit under `generator/` affects the candidate commands. Updating `generator.rev` to a reviewed release
-commit selects that version for native site checks, builds and previews. Docker, Compose and Pages currently
-build the workspace in the checkout. [Issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)
+Docker, Compose and Pages currently build the workspace in the checkout. [Issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)
 tracks using the pin for those builds.
 
 ### Preview of a pull request
