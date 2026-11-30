@@ -2,7 +2,8 @@
 
 Proposed on 2026-11-26 and reviewed in [PR #24](https://github.com/rust-edu/rust-edu.github.io/pull/24)
 for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
-The feed tests are independent of the website and the generator documentation has moved. The workspace move is next.
+The four crates, their tests and the generator documentation now live under [`generator/`](../../generator/README.md).
+Releasing the generator and pinning the website are the next steps.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a

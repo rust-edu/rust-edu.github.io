@@ -6,7 +6,7 @@ maintain the site.
 
 ## Acknowledgement
 
-Most of the generator in `crates/`, its tests, the layouts, the stylesheet and the docs were written with Claude Code
+Most of the generator in `generator/crates/`, its tests, the layouts, the stylesheet and the docs were written with Claude Code
 (Anthropic, model Claude Opus 5.5) from October 2026, at the direction of Ken Esparta, who read each change in its
 [pull request](https://github.com/kenesparta/rust-edu.github.io/pulls?q=is%3Apr+is%3Amerged) on the fork
 kenesparta/rust-edu.github.io. The docs include the plans and research notes of [design/](../design/README.md). The
@@ -80,8 +80,8 @@ People do not need the agent files: the human documentation — [README.md](../.
 every workflow and rule for human readers, while `AGENTS.md` and `docs/ai/new-post.md` present those same rules in a
 compact, machine-oriented form for LLMs. A new rule goes into the human docs first, and into `AGENTS.md` when an agent
 must follow it too; where the two disagree, the human docs and the code are right.
-[Plan 0005](../design/Plan-0005—Generator-Workspace-Separation.md) tracks the move of the workspace and its contributor instructions.
-The generator guide now lives under `generator/docs/`.
+The [generator README](../../generator/README.md) covers standalone installation and library use.
+[Plan 0005](../design/Plan-0005—Generator-Workspace-Separation.md) tracks the remaining release and CI work.
 
 ## The page for language models
 

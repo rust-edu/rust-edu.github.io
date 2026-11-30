@@ -1,6 +1,7 @@
 # The generator
 
-For people who maintain or change the generator. Paths to crates in this guide start at the repository root.
+For people who maintain or change the generator. Crate paths in this guide start at the Cargo workspace root, `generator/`.
+For installation, library use and workspace checks, see the [generator README](../README.md).
 To change a website page, see the [editing guide](../../docs/editing.md). For local checks and deployment,
 see the [website README](../../README.md).
 
@@ -101,5 +102,5 @@ These hold for every change to `crates/`, whoever writes it.
 - **Tests with each change.** Each crate has a `tests/` folder, and `crates/site/tests/sites/` holds small example
   sites.
 
-`make check` must pass before a change is done; the [README](../../README.md#check-locally) lists it with the other
+Run `make check` from the website root before a change is done; the [README](../../README.md#check-locally) lists it with the other
 commands. When a check or a test fails, fix the cause; do not weaken the check to make it pass.

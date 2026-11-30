@@ -1,11 +1,11 @@
 # An allowlist: the build sees only what the Dockerfile copies, never .git, target/ or public/.
 *
-!Cargo.toml
-!Cargo.lock
-!clippy.toml
-!rustfmt.toml
+!generator/Cargo.toml
+!generator/Cargo.lock
+!generator/clippy.toml
+!generator/rustfmt.toml
+!generator/crates
 !rust-toolchain.toml
-!crates
 !tests/check-feed-ids.sh
 !content
 !layouts
