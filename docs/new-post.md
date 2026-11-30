@@ -4,10 +4,7 @@ For anyone who writes a post for the site's blog, <https://rust-edu.org/news/>. 
 [editing.md](editing.md); to run, check or deploy the site, see the [README](../README.md).
 
 A post is one Markdown file, and adding that file is all it takes: the news list and the feeds pick it up by
-themselves. For an ordinary post, just edit its Markdown file. The native preview uses the release already
-recorded in `generator.rev`. Maintainers update that file when adopting a generator release. [How native builds select the generator](../README.md#how-native-builds-select-the-generator).
-
-You need a GitHub account, and nothing installed.
+themselves. You need a GitHub account, and nothing installed.
 
 ## A whole post
 
@@ -103,3 +100,5 @@ these differently from GitHub's preview, so the check stops at them. [editing.md
 
 To see the post as the site shows it before you propose it, run `docker compose up` in the repository, with
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, and open <http://127.0.0.1:1111/news/>.
+With Rust installed, `make serve` previews the post with the generator release already recorded in
+`generator.rev` (see [How native builds select the generator](../README.md#how-native-builds-select-the-generator)).

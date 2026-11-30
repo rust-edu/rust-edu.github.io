@@ -15,7 +15,19 @@ if [ "${#rev}" -ne 40 ] || ! {
 }; then
     fail 'expected one full 40-character lowercase hexadecimal Git commit'
 fi
-if [ "$#" -eq 1 ] && [ "$1" = --check ]; then exit 0; fi
+check_ancestry() {
+    if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] \
+        && [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ]
+    then
+        git merge-base --is-ancestor "$rev" HEAD 2>/dev/null \
+            || fail "$rev is not an ancestor of HEAD; pin a merged generator release"
+    fi
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --check ]; then
+    check_ancestry
+    exit 0
+fi
 [ "$#" -eq 0 ] || fail 'usage: sh scripts/resolve-generator.sh [--check]'
 
 check_workspace() {
@@ -28,9 +40,12 @@ check_workspace() {
 cache="$(pwd -P)/.cache/generator"
 workspace="$cache/$rev"
 if [ -d "$workspace" ]; then
+    check_ancestry
     check_workspace "$workspace"
 else
-    if ! git cat-file -e "$rev" 2>/dev/null; then
+    if ! git cat-file -e "$rev" 2>/dev/null \
+        || { [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] && ! git cat-file -e "$rev^{tree}" 2>/dev/null; }
+    then
         # Git refuses simultaneous writers to a shallow clone. A peer resolving the same
         # pin can finish that fetch for us; limit the wait in case the lock is stale.
         if ! fetch_log=$(git fetch --no-tags --no-write-fetch-head --depth=1 origin "$rev" 2>&1); then
@@ -47,6 +62,7 @@ else
         fi
     fi
     [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] || fail "$rev must name a commit"
+    check_ancestry
     [ "$(git cat-file -t "$rev:generator" 2>/dev/null)" = tree ] || fail "$rev has no generator/ workspace"
 
     mkdir -p "$cache" || fail "cannot create cache at $cache"

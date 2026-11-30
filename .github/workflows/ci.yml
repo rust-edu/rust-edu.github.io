@@ -23,9 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the website and feed URLs with the pinned generator
-        run: make check-site
-      - name: Check the guards, then format, lint and build in Docker, check the pages and test
+      - name: Check the guards, Docker checks and pinned website check
         # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as
         # an annotation, which GitHub shows on that line of the pull request. For example, this line
         # of the build stays in the log as it is:
@@ -34,12 +32,12 @@ jobs:
         #   ::error file=content/_index.md,line=37,col=32::`/nope/` is not a page or file of the site
         run: |
           # A pipe ends with the result of its last command, and `sed` always succeeds. With
-          # `pipefail`, the step fails when `make ci` fails.
+          # `pipefail`, the step fails when either Make target fails.
           set -o pipefail
-          # `2>&1` sends the errors of `make ci` through the pipe too, since Docker writes its build
-          # there. `sed -u` writes each line as it comes, so the log shows the build while it runs,
-          # and `-E` allows `+` and `( )` in the patterns. `sed` runs the commands below on each line.
-          make ci 2>&1 | sed -uE '
+          # `2>&1` sends the errors of Make and Docker through the pipe too, so errors from the
+          # guards, Docker check and pinned `make check-site` all become PR line annotations.
+          # `sed -u` writes each line as it comes, and `-E` allows `+` and `( )` in the patterns.
+          { make ci && make check-site; } 2>&1 | sed -uE '
             # Print the line as it is, so the log holds all of the output.
             p
             # Docker starts each line of a step with the number of the step and its time, as in

@@ -90,3 +90,17 @@ printf '%s\n' "$before_workspace" > generator.rev
 reject "$pin_error"
 printf '%s\n' "$bad_lock" > generator.rev
 reject 'Cargo.lock'
+
+# In a full history checkout, the pinned release must be an ancestor of HEAD so shallow
+# single-branch forks can still fetch it from their own origin.
+cd "$work/origin"
+main_branch=$(git symbolic-ref --short HEAD)
+git checkout -qb unmerged-candidate "$release"
+printf 'side-branch\n' > generator/marker
+git add generator/marker
+commit "Unmerged generator candidate"
+unmerged=$(git rev-parse HEAD)
+git checkout -q "$main_branch"
+printf '%s\n' "$unmerged" > generator.rev
+reject 'is not an ancestor of HEAD' --check
+reject 'is not an ancestor of HEAD'

@@ -8,7 +8,7 @@ if [ ! -f "$lock" ]; then
 fi
 
 expected='edu-markdown edu-site edu-template edu-yaml'
-sources=$(grep -n '^[[:space:]]*source[[:space:]]*=' "$lock" | cut -d: -f1)
+sources=$({ grep -n '^[[:space:]]*source[[:space:]]*=' "$lock" || :; } | cut -d: -f1)
 if [ -n "$sources" ]; then
     for line in $sources; do
         echo "$lock:$line:1: error: Cargo.lock lists a crate from a registry or git; the generator uses the Rust standard library only" >&2

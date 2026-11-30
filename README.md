@@ -141,7 +141,7 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
-- CI runs `make check-site`, `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
+- CI runs `make ci`, `make check-site` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
   may read, the errors shown on the lines of a pull request, and the preview as a download. Put a new check in the
   `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that
