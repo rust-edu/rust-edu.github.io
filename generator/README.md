@@ -112,4 +112,6 @@ cargo clippy --workspace --all-targets --locked --offline -- -D warnings
 cargo test --workspace --locked --offline
 ```
 
-To check the generator together with rust-edu.org, run `make check` from the website repository root.
+To test generator edits against rust-edu.org, run `make check-generator` from the website repository root.
+Use `make serve-candidate` there for an interactive preview. The website's `make serve` uses the
+release commit in `generator.rev`. [Native build commands](../README.md#check-locally).

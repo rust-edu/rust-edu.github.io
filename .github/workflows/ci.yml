@@ -12,8 +12,8 @@ concurrency:
 
 jobs:
   generator:
-    # The steps are targets of the Makefile, so `make ci` runs the same checks on a laptop. The checks
-    # run inside the pinned Docker image, so the runner only has to provide Docker and make.
+    # The Make targets run locally too. The native check uses the website's pin, while
+    # the Docker check exercises the generator in the checkout.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -23,6 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the website and feed URLs with the pinned generator
+        run: make check-site
       - name: Check the guards, then format, lint and build in Docker, check the pages and test
         # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as
         # an annotation, which GitHub shows on that line of the pull request. For example, this line

@@ -18,7 +18,7 @@ A plan sets a goal and the steps to it. Its status is the one written at the top
 | [0002 — Own Markdown Site Generator](../../generator/docs/design/Plan-0002—Own-Markdown-Site-Generator.md) | Replacing Zola with a generator on the Rust standard library, built in Docker and published by GitHub Pages | steps 0–8 done | the generator |
 | [0003 — Visual Refresh and Page Speed](Plan-0003—Visual-Refresh-and-Page-Speed.md) | A simpler look and lighter pages, in the stylesheet, the layouts and the images | proposed | the site |
 | [0004 — Minifier Crate](../../generator/docs/design/Plan-0004—Minifier-Crate.md) | A fifth crate that publishes the stylesheet without its comments and indentation | proposed | the generator |
-| [0005 — Generator Workspace Separation](Plan-0005—Generator-Workspace-Separation.md) | A reusable generator workspace in this repository, a pinned release for the website, and separate CI checks | first generator release tagged | the generator and site |
+| [0005 — Generator Workspace Separation](Plan-0005—Generator-Workspace-Separation.md) | A reusable generator workspace in this repository, a pinned release for the website, and separate CI checks | native website builds use the release pin | the generator and site |
 
 ## Research
 
@@ -36,5 +36,5 @@ A research note collects the facts that a plan stands on.
 ## Where these notes go
 
 The [generator guide](../../generator/docs/generator.md), plans 0002 and 0004, and their research live in
-`generator/docs/`. Plans 0003 and 0005 stay here with the website. Plan 0005 tracks the remaining website pin and CI
+`generator/docs/`. Plans 0003 and 0005 stay here with the website. Plan 0005 tracks the remaining Docker, Pages and CI
 changes for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).

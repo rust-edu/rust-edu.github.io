@@ -43,8 +43,9 @@ docker compose up
 ```
 Your site will be live at: http://127.0.0.1:1111, drafts too.
 
-After a change, reloading the page builds the site again; while the site has errors, the page shows them instead.
-With Rust installed, `make serve` does the same.
+With Rust installed, run `make serve` from the repository root to preview your content with the
+generator selected by [generator.rev](generator.rev). Reload the page to see an edit or its diagnostic.
+Use `make serve-candidate` to try a change you made in `generator/`. Both native previews include drafts.
 
 ## 📁 Where Things Are
 | Path | What it holds |
@@ -55,6 +56,7 @@ With Rust installed, `make serve` does the same.
 | `site.yaml` | The site's address, title and description, and the menu, next-step (`hero`) and footer links |
 | `urls.yaml` | The addresses that other sites may link to (`keep`) and the addresses that redirect elsewhere (`redirects`) |
 | [`generator/`](generator/README.md) | The Cargo workspace, its four crates and their tests, plus the generator guide and design history |
+| [`generator.rev`](generator.rev) | The Git commit of the generator used by native website commands |
 | `docs/` | The contributor guides above, [docs/design/](docs/design/README.md) (plans and research notes), and [docs/ai/](docs/ai/README.md) (AI policy and LLM specs) |
 | `public/`, `site/`, `preview/` | Build output, ignored by git. Never edit it. |
 
@@ -65,29 +67,35 @@ To install `edu` or use its library from another project, see the [generator REA
 ## 🔧 Checking and Deploying
 
 ### Check locally
-Each job is one command of the `Makefile`:
+Run these commands from the website repository root so `edu` reads this site's content and layouts.
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the guards, checks format and lint, checks every page and link, then runs the tests. It needs Rust, and it must pass before a change is done. |
-| `make guards` | Checks three rules that the build cannot see: `generator/Cargo.lock` lists only our crates, the live stage is `FROM check`, and the `Dockerfile` and `rust-toolchain.toml` name the same Rust. |
-| `make ci` | Runs what CI runs on a pull request: the guards, then the same checks in CI's pinned Docker image, where the site is built twice to see that both builds are the same. It needs Docker. |
+| `make check` | Runs the native site and generator checks, the guards and the pin resolver tests. Run it before proposing a change. |
+| `make check-site` | Checks pages, links and fork feed URLs with the pinned generator. |
+| `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`. |
+| `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
+| `make check-generator` | Checks formatting, lints and tests the working-tree generator, then checks the website and fork feed URLs with it. |
+| `make serve-candidate` | Previews the site and drafts with the working-tree generator. |
+| `make guards` | Validates the pin format and working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
+| `make ci` | Resolves the pin and runs the guards and pin tests, then checks the site in Docker and compares two builds. |
 | `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. It needs Docker. |
-| `make serve` | Serves the site with its drafts at <http://127.0.0.1:1111>, and builds it again on a reload after a change. It needs Rust, and runs until stopped. |
 
 An error of the page check names the file, line and column of the mistake, usually with a hint. Fix the cause; do not
 weaken a check or a test to make it pass.
 
-With [Rust](https://www.rust-lang.org/tools/install) installed, `rust-toolchain.toml` selects the pinned toolchain,
-and these commands run from the website root:
-```bash
-cargo run --manifest-path generator/Cargo.toml --locked -p edu-site -- check
-cargo test --manifest-path generator/Cargo.toml --workspace --locked
-```
-`edu build` writes the site into `public/`, for the `base_url` of `site.yaml` or for the address of `--base-url`:
-```bash
-cargo run --manifest-path generator/Cargo.toml --locked -p edu-site -- build
-```
+### How native builds select the generator
+
+The committed `generator.rev` contains one full 40-character lowercase Git commit ID. Use `make guard-rev`
+to check its format and `make resolve-generator` to print the absolute path of its workspace. The resolver
+looks up the commit in local Git history, fetching it from `origin` only if it is missing (for example, in
+a fresh shallow clone). It extracts the commit's `generator/` into `.cache/generator/<commit>/` and checks
+the pinned lockfile. Once the commit and the Rust toolchain are available locally, native site builds work offline.
+
+An edit under `generator/` affects the candidate commands. Updating `generator.rev` to a reviewed release
+commit selects that version for native site checks, builds and previews. Docker, Compose and Pages currently
+build the workspace in the checkout. [Issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)
+tracks using the pin for those builds.
 
 ### Preview of a pull request
 The checks of each pull request attach the site with its drafts as `site-preview`; its links start at the top of a
@@ -129,7 +137,7 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
-- CI runs `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
+- CI runs `make check-site`, `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
   may read, the errors shown on the lines of a pull request, and the preview as a download. Put a new check in the
   `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that

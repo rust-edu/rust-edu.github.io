@@ -5,7 +5,8 @@ for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
 The four crates, their tests and the generator documentation now live under [`generator/`](../../generator/README.md).
 The first release, [`generator-v0.1.0`](https://github.com/rust-edu/rust-edu.github.io/tree/generator-v0.1.0),
 points to the reviewed workspace merge from [PR #48](https://github.com/rust-edu/rust-edu.github.io/pull/48).
-Pinning the website to a release is the next step under [issue #29](https://github.com/rust-edu/rust-edu.github.io/issues/29).
+Native website commands use the release commit in [`generator.rev`](../../generator.rev).
+[Issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30) extends the pin to Docker, Compose and Pages.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a
