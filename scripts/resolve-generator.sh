@@ -62,12 +62,29 @@ check_workspace() {
     sh scripts/check-generator-lock.sh "$1/Cargo.lock" >/dev/null || fail "$rev has an invalid generator/Cargo.lock"
 }
 
+# The checksum of each file in a workspace, without Cargo's target/ and without this list itself.
+checksums() {
+    (cd "$1" && find . \( -path ./target -o -path ./.cksum \) -prune -o -type f -exec cksum {} + | LC_ALL=C sort)
+}
+# A cached workspace is reused only while each file recorded at extraction is unchanged and present.
+# Files added since, such as an editor's settings, do not count.
+unchanged() {
+    [ -s "$1/.cksum" ] && [ -z "$(checksums "$1" | LC_ALL=C comm -23 "$1/.cksum" -)" ]
+}
+
 cache="$(pwd -P)/.cache/generator"
 workspace="$cache/$rev"
-if [ -d "$workspace" ]; then
+if [ -d "$workspace" ] && unchanged "$workspace"; then
     check_merged
     check_workspace "$workspace"
 else
+    git rev-parse --git-dir >/dev/null 2>&1 \
+        || fail "cannot read $rev without Git history; clone the repository with git (a ZIP download has none)"
+    if [ -d "$workspace" ]; then
+        why='differs from generator/ at that commit'
+        [ -s "$workspace/.cksum" ] || why='has no list of checksums yet'
+        printf 'note: .cache/generator/%s %s; extracting it again\n' "$rev" "$why" >&2
+    fi
     if ! git cat-file -e "$rev" 2>/dev/null \
         || { [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] && ! git cat-file -e "$rev^{tree}" 2>/dev/null; }
     then
@@ -109,9 +126,12 @@ else
     git archive --format=tar "$rev:generator" > "$stage/tree.tar" || fail "cannot archive generator/ at $rev"
     tar -xf "$stage/tree.tar" -C "$stage/$rev" || fail "cannot extract generator/ at $rev"
     check_workspace "$stage/$rev"
+    checksums "$stage/$rev" > "$stage/$rev/.cksum" || fail "cannot record the files of generator/ at $rev"
 
-    # Moving into the parent installs the entire directory in one rename. A concurrent run
-    # may already have installed a complete, nonempty directory under the same name.
+    # A stale copy moves into the stage, which the trap removes. Moving into the parent then installs
+    # the entire directory in one rename. A concurrent run may already have installed a complete,
+    # nonempty directory under the same name.
+    [ ! -d "$workspace" ] || mv "$workspace" "$stage/stale" 2>/dev/null || :
     if ! mv "$stage/$rev" "$cache/" 2>/dev/null; then
         [ -d "$workspace" ] || fail "cannot install the workspace at $workspace"
         check_workspace "$workspace"

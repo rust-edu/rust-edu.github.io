@@ -4,11 +4,17 @@
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
 
 MANIFEST := generator/Cargo.toml
-# Use absolute manifests because the feed check runs edu from a temporary site.
+# Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
+# into its own target/, even when CARGO_TARGET_DIR names a shared one, so that the pinned and the
+# working edu never replace each other's binary.
 CARGO_RUN = cargo run --locked --offline -p edu-site --manifest-path
-CANDIDATE_EDU = $(CARGO_RUN) "$(CURDIR)/$(MANIFEST)" --
+CANDIDATE_TARGET = --target-dir "$(CURDIR)/generator/target"
+CANDIDATE_EDU = $(CARGO_RUN) "$(CURDIR)/$(MANIFEST)" $(CANDIDATE_TARGET) --
 RESOLVE_PIN = workspace=$$(sh scripts/resolve-generator.sh)
-PINNED_EDU = $(CARGO_RUN) "$$workspace/Cargo.toml" --
+PINNED_EDU = $(CARGO_RUN) "$$workspace/Cargo.toml" --target-dir "$$workspace/target" --
+# BASE_URL counts only when it is given on the command line, as in `make build BASE_URL=…`, so a
+# shell variable of that common name cannot change the links of a build.
+BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
 # Docker builds take the generator workspace as a build context; see the Dockerfile.
 PINNED_CONTEXT = --build-context generator="$$workspace"
 CANDIDATE_CONTEXT = --build-context generator=generator
@@ -20,8 +26,8 @@ check-site: ## Check the website and its fork feed URLs with the pinned generato
 
 check-generator: guard-lock ## Check the working generator in isolation and against the website
 	cargo fmt --manifest-path $(MANIFEST) --all --check
-	cargo clippy --manifest-path $(MANIFEST) --workspace --all-targets --locked --offline -- -D warnings
-	cargo test --manifest-path $(MANIFEST) --workspace --locked --offline
+	cargo clippy --manifest-path $(MANIFEST) $(CANDIDATE_TARGET) --workspace --all-targets --locked --offline -- -D warnings
+	cargo test --manifest-path $(MANIFEST) $(CANDIDATE_TARGET) --workspace --locked --offline
 	$(CANDIDATE_EDU) check
 	sh tests/check-feed-ids.sh $(CANDIDATE_EDU)
 
@@ -67,10 +73,11 @@ preview: ## Build the site with its drafts into preview/ with the pinned generat
 	$(RESOLVE_PIN) && docker build --target preview $(PINNED_CONTEXT) -o preview .
 
 site: ## Build the live site into site/ with the pinned generator, as deploy.yml does for GitHub Pages
-	$(RESOLVE_PIN) && docker build --target site $(PINNED_CONTEXT) $${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"} -o site .
+	$(RESOLVE_PIN) && docker build --target site $(PINNED_CONTEXT) \
+	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) -o site .
 
 build: ## Build the live site into public/ with the pinned generator
-	@$(RESOLVE_PIN) && $(PINNED_EDU) build $${BASE_URL:+--base-url "$$BASE_URL"}
+	@$(RESOLVE_PIN) && $(PINNED_EDU) build $(if $(BASE_URL_GIVEN),$${BASE_URL:+--base-url "$$BASE_URL"})
 
 serve: ## Preview the website with its pinned generator and drafts
 	@$(RESOLVE_PIN) && $(PINNED_EDU) serve --drafts

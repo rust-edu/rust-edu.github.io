@@ -34,7 +34,8 @@ written in Rust using only the standard library.
 - `generator/docs/`: The generator guide, design plans and supporting research.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
-- `public/`, `site/`, `preview/`: Build outputs ignored by git. **Never edit them.**
+- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the extracted generator pin, ignored by git. **Never
+  edit them.**
 
 ## Commands and workflow
 

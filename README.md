@@ -74,7 +74,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 |---|---|
 | `make check` | Runs the native site and generator checks, the guards and the pin resolver tests. Run it before proposing a change. |
 | `make check-site` | Checks pages, links and fork feed URLs with the pinned generator. |
-| `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`. |
+| `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
 | `make check-generator` | Checks formatting, lints and tests the working-tree generator, then checks the website and fork feed URLs with it. |
 | `make serve-candidate` | Previews the site and drafts with the working-tree generator. |
@@ -104,10 +104,11 @@ or `upstream/main` in a clone of a fork. It needs their history, so in a shallow
 `git fetch --unshallow origin` first. `make resolve-generator` prints the absolute path of the pinned workspace.
 The resolver looks up the commit in local Git history. If it is missing, a shallow clone fetches only that commit from
 `origin`, and a full clone updates `origin/main`. It extracts the commit's `generator/` into
-`.cache/generator/<commit>/` and checks the pinned lockfile. The Makefile passes that folder to Docker as the
-`generator` build context, and the root `.dockerignore` leaves `generator/` out, so the working tree never reaches a
-website build. Once the commit and the Rust toolchain or Docker image are available locally, website builds work
-offline.
+`.cache/generator/<commit>/` and checks the pinned lockfile. It also records each file's checksum and extracts the
+commit again when a file there changes or goes missing, so an edit in the cache never reaches a build. The Makefile
+passes that folder to Docker as the `generator` build context, and the root `.dockerignore` leaves `generator/` out,
+so the working tree never reaches a website build. Once the commit and the Rust toolchain or Docker image are
+available locally, website builds work offline.
 
 #### Upgrade or roll back the generator
 

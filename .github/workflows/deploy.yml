@@ -32,12 +32,13 @@ jobs:
         id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       # `make site` fetches the generator release in generator.rev when this shallow checkout lacks
-      # it, then checks and builds the site with that release in Docker.
+      # it, then checks and builds the site with that release in Docker. Make takes BASE_URL only
+      # from its command line.
       - name: Check and build the site for that address in Docker
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
           BUILDKIT_PROGRESS: plain
-        run: make site
+        run: make site BASE_URL="$BASE_URL"
       - name: Hand the site to Pages
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

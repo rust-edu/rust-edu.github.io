@@ -80,6 +80,22 @@ mv "$workspace" "$work/first-extraction"
 [ "$(resolve)" = "$workspace" ] || fail "local Git objects could not recreate the workspace offline"
 cmp "$workspace/marker" "$work/first-extraction/marker"
 
+# An edited or damaged cache is extracted again, offline, rather than used or blamed on the commit.
+printf 'edited in the cache\n' > "$workspace/marker"
+[ "$(resolve 2> "$work/note")" = "$workspace" ] || fail "an edited cache moved the workspace"
+[ "$(cat "$workspace/marker")" = release ] || fail "an edit in the cache reached the pinned workspace"
+grep -Fq 'extracting it again' "$work/note" || { cat "$work/note" >&2; fail "missing the note about the cache"; }
+rm "$workspace/crates/site/Cargo.toml"
+[ "$(resolve 2>/dev/null)" = "$workspace" ] || fail "a damaged cache was blamed on the commit"
+[ -f "$workspace/crates/site/Cargo.toml" ] || fail "a damaged cache was not repaired"
+# Files added since extraction, such as Cargo's target/ or an editor's settings, keep the cache.
+mkdir "$workspace/target" "$workspace/.idea"
+: > "$workspace/target/kept"
+: > "$workspace/.idea/kept"
+resolve > /dev/null 2> "$work/note"
+[ -f "$workspace/target/kept" ] && [ -f "$workspace/.idea/kept" ] || fail "an unchanged cache was extracted again"
+[ ! -s "$work/note" ] || { cat "$work/note" >&2; fail "an unchanged cache printed a note"; }
+
 git remote set-url origin "$origin"
 pin_error='generator.rev:1:1: error:'
 mv generator.rev "$work/original-pin"
@@ -166,3 +182,12 @@ grep -Fq "five.lock:$minify_line:1: error: Cargo.lock lists \`edu-minify\`" "$wo
 sed "s/^allowed='/allowed='edu-minify /" "$lock_check" > "$work/lock-check" && mv "$work/lock-check" "$lock_check"
 sh "$lock_check" "$work/five.lock" > /dev/null
 [ "$(resolve)" = "$workspace" ] || fail "a listed crate that the release lacks rejected the pin"
+
+# A copy without Git history, such as a ZIP download, gets a diagnostic instead of Git's error.
+mkdir "$work/zip"
+cp -R scripts "$work/zip/"
+printf '%s\n' "$release" > "$work/zip/generator.rev"
+cd "$work/zip"
+export GIT_CEILING_DIRECTORIES="$work"
+reject 'without Git history'
+reject 'outside a Git clone' --check
