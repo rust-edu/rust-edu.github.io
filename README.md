@@ -72,7 +72,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the native site and generator checks, the guards and the pin resolver tests. Run it before proposing a change. |
+| `make check` | Runs the native site and generator checks, the guards, the pin resolver tests and the offline cooldown tests in Ruby. Run it before proposing a change. |
 | `make check-site` | Checks pages, links and fork feed URLs with the pinned generator. |
 | `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
@@ -167,11 +167,16 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
+- Each changed Rust pin must be at least seven days old before merging. The required PR check uses the Rust
+  release's publication time and the Docker Hub push time for the exact image digest. Both periods are set in
+  `.github/dependabot.yml`. Run `make guard-rust-cooldown` locally to compare with `origin/main`, or set
+  `RUST_COOLDOWN_BASE` to the PR base commit. The check uses Ruby and only contacts a registry when its pin changes.
+  If a pin is too recent, rerun the check after the UTC time it prints.
 - `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
   Windows does by default. The scripts, the guards and the builds read the files byte by byte.
-- CI runs `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
-  may read, the errors shown on the lines of a pull request, and the preview as a download. Put a new check in the
-  `Makefile`, so that it runs on a laptop too.
+- CI runs `make guard-rust-cooldown`, `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub:
+  when the checks run, what they may read, the errors shown on the lines of a pull request, and the preview as a
+  download. Put a new check in the `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that
   the build needs has to be added to both. The generator is the exception: it reaches Docker only as the `generator`
   build context, which the Makefile sets to the release in `generator.rev` or, for `make ci`'s generator check, to

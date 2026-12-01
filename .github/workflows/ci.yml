@@ -26,6 +26,11 @@ jobs:
           # The whole history, with origin/main, so `make guard-merged` can confirm that
           # generator.rev names a release already merged into main. In a shallow clone it fails.
           fetch-depth: 0
+      - name: Check the cooldown for changed Rust pins
+        env:
+          RUST_COOLDOWN_BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make test-rust-cooldown guard-rust-cooldown
       - name: Check the guards and the website and generator in Docker
         # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as
         # an annotation, which GitHub shows on that line of the pull request. For example, this line
@@ -54,7 +59,7 @@ jobs:
             # GitHub reads "%0A" in a command as a new line, and with it an error could start a
             # command of its own. Write each "%" as "%25", which GitHub reads as a plain "%".
             s/%/%25/g
-            # Write the error as the command of GitHub for an annotation. `sed` prints what is left
+            # Write the error as the command of GitHub for an annotation. The filter prints what is left
             # of a line after its last command, so the error is in the log twice: as it was, and as
             # the command.
             s/^([^:]+):([0-9]+):([0-9]+): error: (.*)$/::error file=\1,line=\2,col=\3::\4/'
