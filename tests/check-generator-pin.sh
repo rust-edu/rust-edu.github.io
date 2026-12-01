@@ -91,6 +91,7 @@ case "$workspace" in /*) ;; *) fail "expected an absolute workspace path";; esac
 [ ! -e "$workspace/generator.rev" ] || fail "cache contains the website"
 origin=$(git remote get-url origin)
 git remote set-url origin "$work/unavailable"
+git gc -q --prune=now
 printf 'uncommitted edit\n' > generator/marker
 [ "$(resolve)" = "$workspace" ] || fail "warm resolution changed the workspace path"
 [ "$(cat "$workspace/marker")" = release ] || fail "working-tree changes reached the pinned copy"
@@ -120,20 +121,22 @@ resolve > /dev/null 2> "$work/note"
     || fail "an unchanged cache was extracted again"
 [ ! -s "$work/note" ] || { cat "$work/note" >&2; fail "an unchanged cache printed a note"; }
 
-# Another run installs the same release, and starts a build in it, while this run extracts. This
-# run keeps that copy rather than moving it away from under the build.
+# Let a peer finish resolution and start using target/ just before the outer resolver creates
+# its stage. The outer resolver must inspect the current workspace when it gets the install lock.
 mkdir "$work/bin"
-cat > "$work/bin/tar" <<'EOF'
+cat > "$work/bin/mktemp" <<'EOF'
 #!/bin/sh
-cp -R "$EARLIER_COPY" "$INSTALLED"
-mkdir "$INSTALLED/target"
-: > "$INSTALLED/target/in-use"
-exec "$REAL_TAR" "$@"
+set -eu
+export PATH="$ORIGINAL_PATH"
+installed=$(sh scripts/resolve-generator.sh)
+mkdir "$installed/target"
+: > "$installed/target/in-use"
+exec mktemp "$@"
 EOF
-chmod +x "$work/bin/tar"
+chmod +x "$work/bin/mktemp"
 rm -rf "$workspace"
 (
-    export REAL_TAR="$(command -v tar)" EARLIER_COPY="$work/first-extraction" INSTALLED="$workspace" PATH="$work/bin:$PATH"
+    export ORIGINAL_PATH="$PATH" PATH="$work/bin:$PATH"
     [ "$(resolve)" = "$workspace" ]
 ) || fail "a run that finished second rejected the copy of the first"
 [ -f "$workspace/target/in-use" ] || fail "a run replaced the copy that another run had installed"
@@ -155,6 +158,16 @@ reject "$pin_error" --check
 printf '%s' "$release" > generator.rev
 notes 'in a shallow clone'
 reject 'in a shallow clone' --check-merged
+# A single-branch clone of a topic does not track origin/main. Follow the diagnostic verbatim.
+(
+    git clone -q --no-tags --depth=1 --branch unmerged-candidate "$origin" "$work/topic checkout"
+    cd "$work/topic checkout"
+    printf '%s\n' "$release" > generator.rev
+    refspec=refs/heads/main:refs/remotes/origin/main
+    reject "run git fetch --unshallow origin $refspec" --check-merged
+    git fetch -q --unshallow origin "$refspec"
+    resolve --check-merged
+)
 # The resolver reads this clone even when GIT_DIR names another repository, as in a Git hook.
 (export GIT_DIR="$work/origin/.git"; reject 'in a shallow clone' --check-merged)
 printf '%s\n' ffffffffffffffffffffffffffffffffffffffff > generator.rev
@@ -205,6 +218,13 @@ notes 'before this clone has it'
 # whole and later merges still work.
 workspace=$(resolve)
 [ "$(cat "$workspace/marker")" = second ] || fail "full clone selected the wrong second release"
+# A restored directory and all its metadata may be internally consistent and belong to a
+# different release. The pinned Git tree is the authority for the marker in this directory.
+mv "$workspace" "$work/second-extraction"
+cp -R "$work/first-extraction" "$workspace"
+[ "$(cat "$workspace/marker")" = release ] || fail "fixture did not restore the earlier release"
+[ "$(resolve)" = "$workspace" ] && [ "$(cat "$workspace/marker")" = second ] \
+    || fail "a restored cache overrode the selected release"
 [ "$(git rev-parse --is-shallow-repository)" = false ] || fail "fetching the release made the full clone shallow"
 [ "$(git rev-list --count "$second")" -eq $((history + 1)) ] || fail "the second release lost its history"
 git merge -q --ff-only origin/main
@@ -233,7 +253,7 @@ printf '%s\n' "$second" > generator.rev
 # Without origin/main the check cannot run, while a preview still can.
 git remote remove upstream
 git update-ref -d refs/remotes/origin/main
-reject 'without origin/main' --check-merged
+reject 'run git fetch origin refs/heads/main:refs/remotes/origin/main' --check-merged
 notes 'without origin/main'
 [ "$(resolve)" = "$workspace" ] || fail "a preview required origin/main"
 

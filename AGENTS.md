@@ -43,9 +43,9 @@ written in Rust using only the standard library.
   generator checks. **Must pass before a change is done.**
 - `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
   on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
-  `make ci` and CI run, fails there), and verifies that `generator/Cargo.lock` lists exactly our four crates with no
-  external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile` and `rust-toolchain.toml` pin the same
-  Rust version.
+  `make ci` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
+  lists exactly our four crates with no external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile`
+  and `rust-toolchain.toml` pin the same Rust version.
 - CI runs `make ci` and `make preview`. `make ci` runs the guards, `make guard-merged` and the pin tests, then in
   Docker checks the website with the pinned generator (including a reproducibility diff of two builds) and checks the
   working-tree generator (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft

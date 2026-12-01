@@ -101,14 +101,16 @@ The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` fo
 must already be on `main`. Forks that copy only `main` fetch the release from there, and a squash or rebase merge
 would leave out a commit that only a pull request's branch holds. `make guards` checks the pin against `origin/main`,
 or `upstream/main` in a clone of a fork, as far as the history of the clone shows. In a shallow clone, or before the
-clone has the release, it notes that it cannot tell. `make guard-merged` fails there instead; `make ci` and CI run it,
-and CI checks out the full history. To run it in a shallow clone, run `git fetch --unshallow origin` first.
+clone has the release, it notes that it cannot tell. PR checks and Pages both use full history and require
+`make guard-merged` to pass. In a shallow clone, including a single-branch checkout of a PR, run
+`git fetch --unshallow origin refs/heads/main:refs/remotes/origin/main` to fetch the history and record `origin/main`.
 
 `make resolve-generator` prints the absolute path of the pinned workspace. The resolver looks up the commit in local
 Git history. If it is missing, a shallow clone fetches only that commit from `origin`, and a full clone updates
 `origin/main`. It extracts the commit's `generator/` into `.cache/generator/<commit>/` and checks the pinned lockfile.
-It also records each file's checksum and extracts the commit again when a file there changes or goes missing, or when
-a file is added outside `target/` and hidden files and folders, so an edit in the cache never reaches a build. The
+On each use it compares the cached files with the pinned Git tree. It restores changed or missing files, removes
+unexpected additions outside `target/` and hidden paths, and repairs a cache restored from another release. Resolvers
+for the same revision take turns verifying and installing it so a concurrent build keeps its Cargo artifacts. The
 Makefile passes that folder to Docker as the `generator` build context, and the root `.dockerignore` leaves
 `generator/` out, so the working tree never reaches a website build. Once the commit and the Rust toolchain or Docker
 image are available locally, website builds work offline.

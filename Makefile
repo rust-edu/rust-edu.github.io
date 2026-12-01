@@ -1,6 +1,6 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
-.PHONY: check check-site check-generator test-generator-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
+.PHONY: check check-site check-generator test-generator-pin test-compose-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
 
 MANIFEST := generator/Cargo.toml
@@ -33,6 +33,9 @@ check-generator: guard-lock ## Check the working generator in isolation and agai
 
 test-generator-pin: ## Exercise pin resolution in temporary local Git repositories
 	sh tests/check-generator-pin.sh
+
+test-compose-pin: ## Verify that a cached preview image still requires the pin to start
+	sh tests/check-compose-pin.sh
 
 guards: guard-lock guard-rev guard-live guard-rust ## Check the working lockfile, the pin, the live stage and the toolchain
 
@@ -71,7 +74,7 @@ guard-rust:
 	fi
 
 # The images of the checks are not kept: no command uses them, and their layers stay in the cache.
-ci: guards guard-merged resolve-generator test-generator-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
+ci: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
 	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
 	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
