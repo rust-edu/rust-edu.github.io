@@ -26,23 +26,35 @@ written in Rust using only the standard library.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
 - `urls.yaml`: `keep` (preserved public paths checked by `edu check`) and `redirects` (`from` / `to` pairs).
+- `generator.rev`: the full commit, already on `main`, of the generator release that every website check, build and
+  preview uses, native or in Docker, including the Pages deploy.
 - [`generator/`](generator/README.md): Cargo workspace with four `std`-only crates under `generator/crates/`:
   `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template` (`edu-template`) and `site` (`edu-site`, binary
   `edu` with `check`, `build`, `serve`).
 - `generator/docs/`: The generator guide, design plans and supporting research.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
-- `public/`, `site/`, `preview/`: Build outputs ignored by git. **Never edit them.**
+- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the extracted generator pin, ignored by git. **Never
+  edit them.**
 
 ## Commands and workflow
 
-- `make check` from the repository root runs the guards, checks formatting, lints the workspace, checks the website
-  and its fork feed URLs, then runs the workspace tests. **Must pass before a change is done.**
-- `make guards`: Verifies `generator/Cargo.lock` contains only our four crates with no external `source`, `Dockerfile` has
-  `FROM check AS live`, and `Dockerfile` + `rust-toolchain.toml` pin the same Rust version.
-- `make ci` / `make preview`: Runs the full PR check (including reproducibility diff of two builds) and draft preview
-  build inside the digest-pinned Docker image.
-- `make serve`: Runs `edu serve --drafts` at `http://127.0.0.1:1111` until stopped; start it in the background.
+- `make check` from the repository root runs the guards, pin resolver tests, pinned website checks and candidate
+  generator checks. **Must pass before a change is done.**
+- `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
+  on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
+  `make ci` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
+  lists exactly our four crates with no external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile`
+  and `rust-toolchain.toml` pin the same Rust version.
+- CI runs `make ci` and `make preview`. `make ci` runs the guards, `make guard-merged` and the pin tests, then in
+  Docker checks the website with the pinned generator (including a reproducibility diff of two builds) and checks the
+  working-tree generator (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft
+  artifact.
+- `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
+  use the generator selected by `generator.rev`. Git fetches it from `origin` only if the commit is missing locally.
+  `make resolve-generator` prints its extracted workspace path.
+- `make serve`, `make serve-candidate` and `make serve-docker` include drafts at `http://127.0.0.1:1111` until
+  stopped. Start them in the background.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
 - Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current
@@ -86,8 +98,8 @@ written in Rust using only the standard library.
 
 ## Generator (`generator/`)
 
-- Run Cargo workspace checks in `generator/`. To check or build this website through Cargo, stay at the repository
-  root and pass `--manifest-path generator/Cargo.toml`. The `edu` CLI reads the site in its working directory.
+- From the website root, use `make check-generator` to check the working-tree workspace and website together,
+  and `make serve-candidate` to preview generator edits. The `edu` CLI reads the site in its working directory.
 - **Standard library only.** Do not add any external or extra workspace crate (`generator/Cargo.lock` lists only `edu-markdown`,
   `edu-site`, `edu-template`, `edu-yaml`).
 - **No `unsafe`** (`unsafe_code = "forbid"`).
@@ -105,5 +117,6 @@ written in Rust using only the standard library.
 - Keep `FROM check AS live` in `Dockerfile`.
 - Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
-- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`.
+- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Never
+  add `generator/` there: Docker gets the generator only as the `generator` build context that the Makefile passes.
 - Keep GitHub Actions pinned by commit SHA and Docker images pinned by digest.
