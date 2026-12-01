@@ -1,5 +1,6 @@
 #!/bin/sh
-# Exercise the resolver with real Git objects and a shallow, filesystem-only origin.
+# Exercise the resolver with real Git objects and a filesystem-only origin, from a shallow and a
+# full clone.
 set -eu
 repo=$(pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/edu-pin.XXXXXXXX")
@@ -18,7 +19,7 @@ reject() {
     grep -Fq "$diagnostic" "$work/error" || { cat "$work/error" >&2; fail "missing $diagnostic"; }
 }
 
-git init -q "$work/origin"
+git init -q -b main "$work/origin"
 cd "$work/origin"
 mkdir scripts
 cp "$repo/scripts/resolve-generator.sh" "$repo/scripts/check-generator-lock.sh" scripts/
@@ -45,7 +46,16 @@ printf 'candidate\n' > generator/marker
 printf '%s\n' "$release" > generator.rev
 git add generator generator.rev
 commit "Website pins the release while the candidate advances"
+
+# A generator change that a pull request proposed but main never received.
+git checkout -qb unmerged-candidate "$release"
+printf 'side-branch\n' > generator/marker
+git add generator/marker
+commit "Unmerged generator candidate"
+unmerged=$(git rev-parse HEAD)
+git checkout -q main
 git clone -q --no-tags --depth=1 "file://$(pwd -P)" "$work/site checkout"
+git clone -q --no-tags "file://$(pwd -P)" "$work/full checkout"
 cd "$work/site checkout"
 if git cat-file -e "$release^{commit}" 2>/dev/null; then fail "fixture already contains the release"; fi
 
@@ -82,8 +92,9 @@ printf '%s\n\n' "$release" > generator.rev
 reject "$pin_error" --check
 printf '%s\000\n' "$release" > generator.rev
 reject "$pin_error" --check
+# The format passes; a shallow clone cannot show that the release is on main.
 printf '%s' "$release" > generator.rev
-resolve --check
+reject 'in a shallow clone' --check
 printf '%s\n' ffffffffffffffffffffffffffffffffffffffff > generator.rev
 reject "$pin_error"
 printf '%s\n' "$before_workspace" > generator.rev
@@ -91,16 +102,67 @@ reject "$pin_error"
 printf '%s\n' "$bad_lock" > generator.rev
 reject 'Cargo.lock'
 
-# In a full history checkout, the pinned release must be an ancestor of HEAD so shallow
-# single-branch forks can still fetch it from their own origin.
-cd "$work/origin"
-main_branch=$(git symbolic-ref --short HEAD)
-git checkout -qb unmerged-candidate "$release"
-printf 'side-branch\n' > generator/marker
+# A full clone shows whether the release is on origin/main, where single-branch forks fetch it.
+cd "$work/full checkout"
+[ "$(git rev-parse --is-shallow-repository)" = false ] || fail "fixture clone is shallow"
+resolve --check
+[ "$(cat "$(resolve)/marker")" = release ] || fail "full clone selected the wrong workspace"
+
+# A pull request's own commit is an ancestor of HEAD, but a squash or rebase merge leaves it out
+# of main. Neither it nor an unmerged side branch may be pinned.
+git checkout -qb own-release
+printf 'own-branch\n' > generator/marker
 git add generator/marker
-commit "Unmerged generator candidate"
-unmerged=$(git rev-parse HEAD)
-git checkout -q "$main_branch"
+commit "Generator change pinned by its own pull request"
+git rev-parse HEAD > generator.rev
+reject 'is not on origin/main' --check
+reject 'is not on origin/main'
 printf '%s\n' "$unmerged" > generator.rev
-reject 'is not an ancestor of HEAD' --check
-reject 'is not an ancestor of HEAD'
+reject 'is not on origin/main' --check
+reject 'is not on origin/main'
+
+# A release merged after this clone was made. Resolving it updates origin/main rather than
+# making the clone shallow, so its history stays whole and later merges still work.
+cd "$work/origin"
+printf 'second\n' > generator/marker
+git add generator/marker
+commit "Second generator release"
+second=$(git rev-parse HEAD)
+cd "$work/full checkout"
+git checkout -q main
+history=$(git rev-list --count HEAD)
+printf '%s\n' "$second" > generator.rev
+workspace=$(resolve)
+[ "$(cat "$workspace/marker")" = second ] || fail "full clone selected the wrong second release"
+[ "$(git rev-parse --is-shallow-repository)" = false ] || fail "fetching the release made the full clone shallow"
+[ "$(git rev-list --count "$second")" -eq $((history + 1)) ] || fail "the second release lost its history"
+git merge -q --ff-only origin/main
+resolve --check
+
+# A clone of a fork branches from upstream/main, which may hold a release that the fork's own
+# main lacks.
+git remote add upstream "$(git remote get-url origin)"
+git fetch -q --no-tags upstream main
+git update-ref refs/remotes/origin/main "$release"
+resolve --check
+printf '%s\n' "$unmerged" > generator.rev
+reject 'is not on origin/main or upstream/main' --check
+printf '%s\n' "$second" > generator.rev
+
+# Without origin/main the check cannot run, while a preview still can.
+git remote remove upstream
+git update-ref -d refs/remotes/origin/main
+reject 'without origin/main' --check
+[ "$(resolve)" = "$workspace" ] || fail "a preview required origin/main"
+
+# A pull request that adds a crate lists it before generator.rev moves to a release with it, so
+# the pinned lockfile may name fewer crates than the list.
+lock_check=scripts/check-generator-lock.sh
+{ cat generator/Cargo.lock; printf '\n[[package]]\nname = "edu-minify"\nversion = "0.1.0"\n'; } > "$work/five.lock"
+minify_line=$(grep -n '^name = "edu-minify"$' "$work/five.lock" | cut -d: -f1)
+if sh "$lock_check" "$work/five.lock" 2> "$work/error"; then fail "accepted an unlisted crate"; fi
+grep -Fq "five.lock:$minify_line:1: error: Cargo.lock lists \`edu-minify\`" "$work/error" \
+    || { cat "$work/error" >&2; fail "missing the line of the unlisted crate"; }
+sed "s/^allowed='/allowed='edu-minify /" "$lock_check" > "$work/lock-check" && mv "$work/lock-check" "$lock_check"
+sh "$lock_check" "$work/five.lock" > /dev/null
+[ "$(resolve)" = "$workspace" ] || fail "a listed crate that the release lacks rejected the pin"

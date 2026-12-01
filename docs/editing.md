@@ -143,7 +143,7 @@ lets it run.
 With [Docker](https://docs.docker.com/get-started/get-docker/) installed (see the [README](../README.md)):
 
 ```bash
-docker compose up
+make serve-docker
 ```
 
 Then open http://127.0.0.1:1111, where drafts show too, each at its own address; the news list leaves them out. After

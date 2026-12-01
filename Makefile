@@ -1,7 +1,7 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
 .PHONY: check check-site check-generator test-generator-pin guards guard-lock guard-rev guard-live guard-rust
-.PHONY: resolve-generator build serve serve-candidate ci preview
+.PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
 
 MANIFEST := generator/Cargo.toml
 # Use absolute manifests because the feed check runs edu from a temporary site.
@@ -9,6 +9,9 @@ CARGO_RUN = cargo run --locked --offline -p edu-site --manifest-path
 CANDIDATE_EDU = $(CARGO_RUN) "$(CURDIR)/$(MANIFEST)" --
 RESOLVE_PIN = workspace=$$(sh scripts/resolve-generator.sh)
 PINNED_EDU = $(CARGO_RUN) "$$workspace/Cargo.toml" --
+# Docker builds take the generator workspace as a build context; see the Dockerfile.
+PINNED_CONTEXT = --build-context generator="$$workspace"
+CANDIDATE_CONTEXT = --build-context generator=generator
 
 check: guards check-site check-generator test-generator-pin ## Check both the pinned website and working generator
 
@@ -55,12 +58,16 @@ guard-rust:
 	  exit 1; \
 	fi
 
-# The image of the check stage is not kept: no command uses it, and its layers stay in the cache.
-ci: guards resolve-generator test-generator-pin ## Verify the selected workspace, then run the Docker checks
-	docker build --target check --output type=cacheonly .
+# The images of the checks are not kept: no command uses them, and their layers stay in the cache.
+ci: guards resolve-generator test-generator-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
+	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
+	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
-preview: ## Build the site with its drafts into preview/, as CI does for each pull request
-	docker build --target preview -o preview .
+preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request
+	$(RESOLVE_PIN) && docker build --target preview $(PINNED_CONTEXT) -o preview .
+
+site: ## Build the live site into site/ with the pinned generator, as deploy.yml does for GitHub Pages
+	$(RESOLVE_PIN) && docker build --target site $(PINNED_CONTEXT) $${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"} -o site .
 
 build: ## Build the live site into public/ with the pinned generator
 	@$(RESOLVE_PIN) && $(PINNED_EDU) build $${BASE_URL:+--base-url "$$BASE_URL"}
@@ -70,3 +77,6 @@ serve: ## Preview the website with its pinned generator and drafts
 
 serve-candidate: guard-lock ## Preview the website using the working generator and drafts
 	$(CANDIDATE_EDU) serve --drafts
+
+serve-docker: ## Preview the website and drafts in Docker Compose with the pinned generator
+	@$(RESOLVE_PIN) && GENERATOR_CONTEXT="$$workspace" docker compose up --build

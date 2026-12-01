@@ -26,7 +26,7 @@ To change only the content, see [docs/editing.md](docs/editing.md): every page i
 
 ### ✅ Requirements
 - [Docker](https://docs.docker.com/get-started/get-docker/) with Compose, which runs the generator in the image that
-  CI and the deploy use
+  CI and the deploy use, plus Git and `make`
 - or [Rust](https://www.rust-lang.org/tools/install), with the toolchain pinned in `rust-toolchain.toml`
 
 ## 📦 Installation Steps
@@ -39,13 +39,14 @@ cd rust-edu.github.io
 ## 💻 Run Locally
 Start a local server:
 ```bash
-docker compose up
+make serve-docker
 ```
-Your site will be live at: http://127.0.0.1:1111, drafts too.
+Your site will be live at: http://127.0.0.1:1111, drafts too. Reload the page to see an edit or its diagnostic.
+The command runs `docker compose up --build` with the generator release selected by [generator.rev](generator.rev),
+the same release that builds the live site.
 
-With Rust installed, run `make serve` from the repository root to preview your content with the
-generator selected by [generator.rev](generator.rev). Reload the page to see an edit or its diagnostic.
-Use `make serve-candidate` to try a change you made in `generator/`. Both native previews include drafts.
+With Rust installed, `make serve` previews the same way without Docker. Use `make serve-candidate` to try a
+change you made in `generator/`. Both native previews include drafts.
 
 ## 📁 Where Things Are
 | Path | What it holds |
@@ -56,7 +57,7 @@ Use `make serve-candidate` to try a change you made in `generator/`. Both native
 | `site.yaml` | The site's address, title and description, and the menu, next-step (`hero`) and footer links |
 | `urls.yaml` | The addresses that other sites may link to (`keep`) and the addresses that redirect elsewhere (`redirects`) |
 | [`generator/`](generator/README.md) | The Cargo workspace, its four crates and their tests, plus the generator guide and design history |
-| [`generator.rev`](generator.rev) | The Git commit of the generator used by native website commands |
+| [`generator.rev`](generator.rev) | The Git commit of the generator release that checks, previews and builds the website |
 | `docs/` | The contributor guides above, [docs/design/](docs/design/README.md) (plans and research notes), and [docs/ai/](docs/ai/README.md) (AI policy and LLM specs) |
 | `public/`, `site/`, `preview/` | Build output, ignored by git. Never edit it. |
 
@@ -77,29 +78,48 @@ Run these commands from the website repository root so `edu` reads this site's c
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
 | `make check-generator` | Checks formatting, lints and tests the working-tree generator, then checks the website and fork feed URLs with it. |
 | `make serve-candidate` | Previews the site and drafts with the working-tree generator. |
-| `make guards` | Validates the pin format and working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
-| `make ci` | Resolves the pin and runs the guards and pin tests, then checks the site in Docker and compares two builds. |
-| `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. It needs Docker. |
+| `make guards` | Checks that the pin names a release merged into `main`, the working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
+| `make ci` | Runs what CI runs: the guards and pin tests, then, in Docker, the site check with the pinned generator, which compares two builds, and the working-tree generator's format, lints and tests after the same site check. It needs Docker. |
+| `make preview` | Builds the site with its drafts into `preview/` with the pinned generator, as CI does for the reviewers of a pull request. It needs Docker. |
+| `make site` | Builds the live site into `site/` with the pinned generator, as the deploy does. It needs Docker. |
+| `make serve-docker` | Previews the site and drafts in Docker Compose with the pinned generator at <http://127.0.0.1:1111>. |
 
 An error of the page check names the file, line and column of the mistake, usually with a hint. Fix the cause; do not
 weaken a check or a test to make it pass.
 
-### How native builds select the generator
+### How builds select the generator
 
 The website and its generator share a repository. The pin lets maintainers choose when a generator change
-starts affecting how posts render locally. `generator.rev` records the exact release commit used by native website commands. For example,
-if you change the Markdown parser in `generator/`, `make serve-candidate` previews that edit and `make serve`
-previews the same content with the pinned release. When maintainers want the website to use the new parser,
-they update the pin in a pull request so reviewers can see exactly which release the website is adopting.
+starts affecting how posts render. `generator.rev` records the exact release commit that checks, previews and builds
+the website: `make check-site`, `make build` and `make serve` natively, and `make preview`, `make site`,
+`make serve-docker`, the website check of `make ci` and the deploy in Docker. For example, if you change the Markdown
+parser in `generator/`, `make serve-candidate` previews that edit, while `make serve` and the live site keep the
+pinned release. When maintainers want the website to use the new parser, they update the pin in a pull request so
+reviewers can see exactly which release the website is adopting.
 
-The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` for `generator-v0.1.0`). Use `make guard-rev`
-to check its format and `make resolve-generator` to print the absolute path of its workspace. The resolver
-looks up the commit in local Git history, fetching it from `origin` only if it is missing (for example, in
-a fresh shallow clone). It extracts the commit's `generator/` into `.cache/generator/<commit>/` and checks
-the pinned lockfile. Once the commit and the Rust toolchain are available locally, native site builds work offline.
+The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` for `generator-v0.1.0`), and that commit
+must already be on `main`. Forks that copy only `main` fetch the release from there, and a squash or rebase merge
+would leave out a commit that only a pull request's branch holds. `make guard-rev` checks both against `origin/main`,
+or `upstream/main` in a clone of a fork. It needs their history, so in a shallow clone run
+`git fetch --unshallow origin` first. `make resolve-generator` prints the absolute path of the pinned workspace.
+The resolver looks up the commit in local Git history. If it is missing, a shallow clone fetches only that commit from
+`origin`, and a full clone updates `origin/main`. It extracts the commit's `generator/` into
+`.cache/generator/<commit>/` and checks the pinned lockfile. The Makefile passes that folder to Docker as the
+`generator` build context, and the root `.dockerignore` leaves `generator/` out, so the working tree never reaches a
+website build. Once the commit and the Rust toolchain or Docker image are available locally, website builds work
+offline.
 
-Docker, Compose and Pages currently build the workspace in the checkout. [Issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)
-tracks using the pin for those builds.
+#### Upgrade or roll back the generator
+
+1. Merge the generator change into `main`. The `make ci` of its pull request also checks the website with it, so a
+   change that tightens a check fixes the content that the check would reject in the same pull request.
+2. Tag the merged commit as the next release, such as `generator-v0.2.0`, with `[workspace.package] version` in
+   `generator/Cargo.toml` already set to that version.
+3. In a new pull request, write the full ID of that commit into `generator.rev`. Its checks and `site-preview` use
+   the new release; compare that preview with the one of an earlier pull request.
+4. To roll back, open a pull request that writes the commit of the previous release back into `generator.rev`.
+
+A content change that needs a new generator feature waits for step 3: it lands with or after the pin update.
 
 ### Preview of a pull request
 The checks of each pull request attach the site with its drafts as `site-preview`; its links start at the top of a
@@ -107,11 +127,11 @@ site, so serve the unpacked folder at the root of an address, as with `python3 -
 rather than opening its files. `make preview` writes the same site into `preview/`.
 
 ### Deploy
-`.github/workflows/deploy.yml` runs on each push to `main`: it checks and builds the site in Docker and publishes it
-with GitHub's own Pages actions, at the address that Pages gives the site, which the build takes as `--base-url`. It
-needs *Settings → Pages → Source* set to *GitHub Actions*; a fork with that setting gets the site at its own Pages
-address. *Actions → Deploy to GitHub Pages → Run workflow* runs it again by hand. Locally,
-`docker build --target site -o site .` writes the same site, for rust-edu.org, into `site/`.
+`.github/workflows/deploy.yml` runs on each push to `main`: it checks and builds the site in Docker with the pinned
+generator and publishes it with GitHub's own Pages actions, at the address that Pages gives the site, which the build
+takes as `--base-url`. It needs *Settings → Pages → Source* set to *GitHub Actions*; a fork with that setting gets the
+site at its own Pages address. *Actions → Deploy to GitHub Pages → Run workflow* runs it again by hand. Locally, `make site` writes the
+same site, for rust-edu.org, into `site/`.
 
 ### Branch workflow
 
@@ -141,11 +161,13 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
-- CI runs `make ci`, `make check-site` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
+- CI runs `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
   may read, the errors shown on the lines of a pull request, and the preview as a download. Put a new check in the
   `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that
-  the build needs has to be added to both.
+  the build needs has to be added to both. The generator is the exception: it reaches Docker only as the `generator`
+  build context, which the Makefile sets to the release in `generator.rev` or, for `make ci`'s generator check, to
+  `generator/`.
 - The GitHub Actions are pinned by commit and the Docker image by digest. Keep them pinned: Dependabot proposes
   updates of the actions, and of the Docker image together with `rust-toolchain.toml`, so that a Rust release bumps
   both in one pull request.

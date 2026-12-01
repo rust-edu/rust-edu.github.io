@@ -12,8 +12,8 @@ concurrency:
 
 jobs:
   generator:
-    # The Make targets run locally too. The native check uses the website's pin, while
-    # the Docker check exercises the generator in the checkout.
+    # The Make targets run locally too. `make ci` checks the website with the generator release in
+    # generator.rev, then checks the generator in the checkout, both in Docker.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -23,7 +23,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the guards, Docker checks and pinned website check
+          # The whole history, with origin/main, so the guard can confirm that generator.rev names
+          # a release already merged into main. In a shallow clone that guard fails.
+          fetch-depth: 0
+      - name: Check the guards and the website and generator in Docker
         # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as
         # an annotation, which GitHub shows on that line of the pull request. For example, this line
         # of the build stays in the log as it is:
@@ -32,12 +35,12 @@ jobs:
         #   ::error file=content/_index.md,line=37,col=32::`/nope/` is not a page or file of the site
         run: |
           # A pipe ends with the result of its last command, and `sed` always succeeds. With
-          # `pipefail`, the step fails when either Make target fails.
+          # `pipefail`, the step fails when `make ci` fails.
           set -o pipefail
           # `2>&1` sends the errors of Make and Docker through the pipe too, so errors from the
-          # guards, Docker check and pinned `make check-site` all become PR line annotations.
+          # guards and from both Docker checks become PR line annotations.
           # `sed -u` writes each line as it comes, and `-E` allows `+` and `( )` in the patterns.
-          { make ci && make check-site; } 2>&1 | sed -uE '
+          make ci 2>&1 | sed -uE '
             # Print the line as it is, so the log holds all of the output.
             p
             # Docker starts each line of a step with the number of the step and its time, as in

@@ -15,17 +15,42 @@ if [ "${#rev}" -ne 40 ] || ! {
 }; then
     fail 'expected one full 40-character lowercase hexadecimal Git commit'
 fi
-check_ancestry() {
-    if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] \
-        && [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ]
-    then
-        git merge-base --is-ancestor "$rev" HEAD 2>/dev/null \
-            || fail "$rev is not an ancestor of HEAD; pin a merged generator release"
+
+# A pinned release must already be on main. Forks that copy only main can fetch it from there,
+# and a squash or rebase merge drops commits that only a pull request's branch contains. A clone
+# of a fork names this repository `upstream` (README.md, Branch workflow), and its fork's main
+# may lag behind, so upstream/main counts too.
+main=refs/remotes/origin/main
+bases="$main refs/remotes/upstream/main"
+is_shallow() {
+    [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]
+}
+# With "strict", fail when the history at hand cannot show that the release is on main. Otherwise
+# check only what the history can show, so that previews also work in a shallow clone.
+check_merged() {
+    found=
+    for base in $bases; do
+        git rev-parse -q --verify "$base^{commit}" >/dev/null 2>&1 || continue
+        # A shallow clone cuts parents but adds none, so a match is reliable even there.
+        git merge-base --is-ancestor "$rev" "$base" 2>/dev/null && return 0
+        found="${found:+$found or }${base#refs/remotes/}"
+    done
+    if [ -n "$found" ] && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ]; then
+        fail "$rev is not on $found; pin a generator release that is merged into main" \
+            "(if it was merged recently, run git fetch, or sync your fork's main)"
+    fi
+    [ "${1-}" = strict ] || return 0
+    if ! git rev-parse --git-dir >/dev/null 2>&1; then
+        fail "cannot check that $rev is on main outside a Git clone"
+    elif is_shallow; then
+        fail "cannot check that $rev is on main in a shallow clone; run git fetch --unshallow origin"
+    else
+        fail "cannot check that $rev is on main without origin/main; run git fetch origin main"
     fi
 }
 
 if [ "$#" -eq 1 ] && [ "$1" = --check ]; then
-    check_ancestry
+    check_merged strict
     exit 0
 fi
 [ "$#" -eq 0 ] || fail 'usage: sh scripts/resolve-generator.sh [--check]'
@@ -40,29 +65,40 @@ check_workspace() {
 cache="$(pwd -P)/.cache/generator"
 workspace="$cache/$rev"
 if [ -d "$workspace" ]; then
-    check_ancestry
+    check_merged
     check_workspace "$workspace"
 else
     if ! git cat-file -e "$rev" 2>/dev/null \
         || { [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] && ! git cat-file -e "$rev^{tree}" 2>/dev/null; }
     then
-        # Git refuses simultaneous writers to a shallow clone. A peer resolving the same
-        # pin can finish that fetch for us; limit the wait in case the lock is stale.
-        if ! fetch_log=$(git fetch --no-tags --no-write-fetch-head --depth=1 origin "$rev" 2>&1); then
-            shallow_lock=$(git rev-parse --git-path shallow.lock)
+        if is_shallow; then
+            # Fetch only the pinned commit, which a shallow clone records as one more boundary.
+            fetch="--depth=1 origin $rev"
+            lock=shallow.lock
+        else
+            # A full clone stays full. A missing release means origin/main is out of date, and
+            # updating it brings the release together with the history that check_merged reads.
+            fetch="origin +refs/heads/main:$main"
+            lock=$main.lock
+        fi
+        # Git refuses simultaneous writers to the shallow file or to a ref. A peer resolving the
+        # same pin can finish that fetch for us; limit the wait in case the lock is stale.
+        # $fetch is split into its words on purpose; none of them contains a space.
+        if ! fetch_log=$(git fetch --no-tags --no-write-fetch-head $fetch 2>&1); then
+            lock=$(git rev-parse --git-path "$lock")
             waited=0
-            while [ -f "$shallow_lock" ] && [ "$waited" -lt 60 ]; do
+            while [ -f "$lock" ] && [ "$waited" -lt 60 ]; do
                 sleep 1
                 waited=$((waited + 1))
             done
             if ! git cat-file -e "$rev" 2>/dev/null; then
                 printf '%s\n' "$fetch_log" >&2
-                fail "cannot fetch $rev from origin; check the release commit"
+                fail "cannot fetch $rev from origin; pin a generator release that is merged into main"
             fi
         fi
     fi
     [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] || fail "$rev must name a commit"
-    check_ancestry
+    check_merged
     [ "$(git cat-file -t "$rev:generator" 2>/dev/null)" = tree ] || fail "$rev has no generator/ workspace"
 
     mkdir -p "$cache" || fail "cannot create cache at $cache"
