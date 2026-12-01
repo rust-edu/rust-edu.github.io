@@ -1,5 +1,8 @@
 name: ci
 
+# Each pull request runs the checks that its changed files call for, and one required status,
+# `generator`, gathers them. The Make targets run locally too: `make ci-site`, `make ci-generator`,
+# and `make ci` for both.
 on:
   pull_request:
 
@@ -11,13 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  generator:
-    # The Make targets run locally too. `make ci` checks the website with the generator release in
-    # generator.rev, then checks the generator in the checkout, both in Docker.
+  changes:
+    # Which checks the pull request needs; scripts/classify-changes.sh lists the paths of each.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.classify.outputs.site }}
+      generator: ${{ steps.classify.outputs.generator }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge of the pull request into main, and its two parents: enough to compare the
+          # merge with main.
+          fetch-depth: 2
+      - name: Test the routing
+        run: make test-ci-routing
+      - name: Choose the checks from the changed files
+        id: classify
+        run: sh scripts/classify-changes.sh >> "$GITHUB_OUTPUT"
+
+  site:
+    # The website with the generator release in generator.rev: pages, links, fork feed IDs and two
+    # builds that must be the same, then the preview of the site with its drafts.
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Docker writes the build line by line, which is the form that the filter below reads.
+      # Docker writes the build line by line, which is the form that the filter reads.
       BUILDKIT_PROGRESS: plain
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,38 +51,14 @@ jobs:
           # The whole history, with origin/main, so `make guard-merged` can confirm that
           # generator.rev names a release already merged into main. In a shallow clone it fails.
           fetch-depth: 0
-      - name: Check the guards and the website and generator in Docker
-        # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as
-        # an annotation, which GitHub shows on that line of the pull request. For example, this line
-        # of the build stays in the log as it is:
-        #   #18 0.057 content/_index.md:37:32: error: `/nope/` is not a page or file of the site
-        # and this line follows it, which GitHub reads as a command and shows on line 37 of the page:
-        #   ::error file=content/_index.md,line=37,col=32::`/nope/` is not a page or file of the site
+      - name: Check the guards and the website in Docker
+        # .github/annotate-errors.sed also writes each `file:line:col: error: …` as an annotation,
+        # which GitHub shows on that line of the pull request. A pipe ends with the result of its
+        # last command, and `sed` always succeeds; with `pipefail`, the step fails when Make does.
+        # `2>&1` sends the errors of Make and Docker through the filter too.
         run: |
-          # A pipe ends with the result of its last command, and `sed` always succeeds. With
-          # `pipefail`, the step fails when `make ci` fails.
           set -o pipefail
-          # `2>&1` sends the errors of Make and Docker through the pipe too, so errors from the
-          # guards and from both Docker checks become PR line annotations.
-          # `sed -u` writes each line as it comes, and `-E` allows `+` and `( )` in the patterns.
-          make ci 2>&1 | sed -uE '
-            # Print the line as it is, so the log holds all of the output.
-            p
-            # Docker starts each line of a step with the number of the step and its time, as in
-            # "#18 0.057 ". Remove them, so that an error starts with the name of its file.
-            s/^#[0-9]+ [0-9.]+ //
-            # Stop here unless the line is an error with a file, a line and a column: "!d" deletes
-            # every other line, which "p" has already printed. The name of a file has no space, so
-            # the copy of the error in the summary of Docker, which follows a time, gives no second
-            # annotation.
-            /^[^: ]+:[0-9]+:[0-9]+: error: /!d
-            # GitHub reads "%0A" in a command as a new line, and with it an error could start a
-            # command of its own. Write each "%" as "%25", which GitHub reads as a plain "%".
-            s/%/%25/g
-            # Write the error as the command of GitHub for an annotation. `sed` prints what is left
-            # of a line after its last command, so the error is in the log twice: as it was, and as
-            # the command.
-            s/^([^:]+):([0-9]+):([0-9]+): error: (.*)$/::error file=\1,line=\2,col=\3::\4/'
+          make ci-site 2>&1 | sed -u -E -f .github/annotate-errors.sed
       # A preview for the reviewers of a pull request: the site with its drafts, as a download.
       - name: Build the site with its drafts
         run: make preview
@@ -68,3 +69,44 @@ jobs:
           path: preview/
           retention-days: 7
           if-no-files-found: error
+
+  candidate:
+    # The generator in the checkout: the website check, feed IDs and two builds with it, then its
+    # format, lints and tests.
+    needs: changes
+    if: needs.changes.outputs.generator == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUILDKIT_PROGRESS: plain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the guards and the working generator in Docker
+        run: |
+          set -o pipefail
+          make ci-generator 2>&1 | sed -u -E -f .github/annotate-errors.sed
+
+  generator:
+    # The status that the rules of main require, named before the checks were split. `always()`
+    # runs it, and each of its steps, even when a check failed or the run was cancelled, so that it
+    # fails then instead of being skipped, which GitHub would count as passing.
+    needs: [changes, site, candidate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: always()
+        with:
+          persist-credentials: false
+      - name: Require each check that the changed files call for
+        if: always()
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SITE_WANTED: ${{ needs.changes.outputs.site }}
+          SITE: ${{ needs.site.result }}
+          GENERATOR_WANTED: ${{ needs.changes.outputs.generator }}
+          CANDIDATE: ${{ needs.candidate.result }}
+        run: sh scripts/require-checks.sh "$CHANGES" "$SITE_WANTED" "$SITE" "$GENERATOR_WANTED" "$CANDIDATE"
