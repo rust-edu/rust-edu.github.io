@@ -1,0 +1,4 @@
+# LF line endings in every checkout, even where Git would write CRLF, as Git for Windows does by
+# default: the shell scripts, the guards and the builds read these files byte by byte. Git leaves
+# the files that it detects as binary, such as images and PDFs, as they are.
+* text=auto eol=lf
