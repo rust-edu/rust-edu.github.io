@@ -2,6 +2,7 @@
 # `make` alone runs `check`, since `serve` runs until it is stopped.
 .PHONY: check check-site check-generator test-generator-pin test-compose-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
+.PHONY: guard-rust-cooldown test-rust-cooldown
 
 MANIFEST := generator/Cargo.toml
 # Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
@@ -19,7 +20,7 @@ BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
 PINNED_CONTEXT = --build-context generator="$$workspace"
 CANDIDATE_CONTEXT = --build-context generator=generator
 
-check: guards check-site check-generator test-generator-pin ## Check both the pinned website and working generator
+check: guards check-site check-generator test-generator-pin test-rust-cooldown ## Check both the pinned website and working generator
 
 check-site: ## Check the website and its fork feed URLs with the pinned generator
 	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
@@ -36,6 +37,12 @@ test-generator-pin: ## Exercise pin resolution in temporary local Git repositori
 
 test-compose-pin: ## Verify that a cached preview image still requires the pin to start
 	sh tests/check-compose-pin.sh
+
+test-rust-cooldown: ## Exercise the cooldown without contacting either registry
+	ruby tests/check-rust-cooldown.rb
+
+guard-rust-cooldown: ## Check the age of Rust pins changed since the PR base (locally, origin/main)
+	ruby scripts/check-rust-cooldown.rb
 
 guards: guard-lock guard-rev guard-live guard-rust ## Check the working lockfile, the pin, the live stage and the toolchain
 
