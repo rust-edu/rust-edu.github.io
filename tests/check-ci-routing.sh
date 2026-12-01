@@ -10,9 +10,13 @@ repo=$(pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/edu-routing.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
+# Each commit and merge of the fixture has this author, also where the account has no name, as on
+# GitHub's runners.
+export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.org
+export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.org
 
 fail() { echo "ci routing test: $*" >&2; exit 1; }
-commit() { git add -A && git -c user.name=Fixture -c user.email=fixture@example.org commit -qm "$1"; }
+commit() { git add -A && git commit -qm "$1"; }
 # A branch from the base commit, for the next case.
 start() { git checkout -q -B "$1" "$base"; }
 # The checks that the classifier picks, with its arguments, against those that the case expects.
