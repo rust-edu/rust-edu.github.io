@@ -1,11 +1,18 @@
 # A preview of the site at http://127.0.0.1:1111, drafts too, built again after each change:
-#   docker compose up
+#   make serve-docker
+# It runs `docker compose up --build` with GENERATOR_CONTEXT set to the generator release in
+# generator.rev, the workspace that scripts/resolve-generator.sh prints. A plain
+# `docker compose up` always requests a build, so even a cached image goes through the
+# Dockerfile's generator check. Commands such as `docker compose down` need no generator.
 # Ctrl-C stops it. The server reads the files of the site, mounted read-only, and writes nothing.
 services:
   site:
+    pull_policy: build
     build:
       context: .
       target: serve
+      additional_contexts:
+        generator: "${GENERATOR_CONTEXT:-}"
     init: true
     ports:
       - "127.0.0.1:1111:1111"

@@ -15,9 +15,9 @@ issue. For a change to the look of the site, add a picture of before and after.
 <!-- The check of the pull request runs by itself, and names the file, line and column of a mistake. -->
 
 - [ ] The check of this pull request passes, or `make check` passes on my computer.
-- [ ] I looked at the result: GitHub's *Preview* tab, the `site-preview` that the checks attach, or `docker compose up`.
+- [ ] I looked at the result: GitHub's *Preview* tab, the `site-preview` that the checks attach, or `make serve-docker`.
 - [ ] A page or file that moved or went away has its old address under `redirects` in `urls.yaml`, or its line left `keep` on purpose.
-- [ ] A change to `crates/` comes with its tests and adds no crate.
+- [ ] A change to `generator/crates/` comes with its tests and adds no crate.
 
 ## AI acknowledgement
 

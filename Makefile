@@ -1,42 +1,58 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
-.PHONY: check guards guard-lock guard-live guard-rust ci preview serve
+.PHONY: check check-site check-generator test-generator-pin test-compose-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
+.PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
 
-# The crates of this repository, in the order of `sort`: the only names that Cargo.lock may list.
-# A new crate of our own is added here on purpose.
-CRATES := edu-markdown edu-site edu-template edu-yaml
+MANIFEST := generator/Cargo.toml
+# Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
+# into its own target/, even when CARGO_TARGET_DIR names a shared one, so that the pinned and the
+# working edu never replace each other's binary.
+CARGO_RUN = cargo run --locked --offline -p edu-site --manifest-path
+CANDIDATE_TARGET = --target-dir "$(CURDIR)/generator/target"
+CANDIDATE_EDU = $(CARGO_RUN) "$(CURDIR)/$(MANIFEST)" $(CANDIDATE_TARGET) --
+RESOLVE_PIN = workspace=$$(sh scripts/resolve-generator.sh)
+PINNED_EDU = $(CARGO_RUN) "$$workspace/Cargo.toml" --target-dir "$$workspace/target" --
+# BASE_URL counts only when it is given on the command line, as in `make build BASE_URL=…`, so a
+# shell variable of that common name cannot change the links of a build.
+BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
+# Docker builds take the generator workspace as a build context; see the Dockerfile.
+PINNED_CONTEXT = --build-context generator="$$workspace"
+CANDIDATE_CONTEXT = --build-context generator=generator
 
-# The pages are checked before the tests, one of which builds this site, as in the Dockerfile.
-check: guards ## Check the guards, format and lint, check every page and link, then run the tests
-	cargo fmt --all --check
-	cargo clippy --workspace --all-targets --locked -- -D warnings
-	cargo run --locked -p edu-site -- check
-	cargo test --workspace --locked
+check: guards check-site check-generator test-generator-pin ## Check both the pinned website and working generator
 
-# The rules of README.md that neither cargo nor the Docker build can check. An error has the shape
-# of an error of `edu check`, `file:line:col: error: …`, which ci.yml shows on that line of a pull
-# request.
-guards: guard-lock guard-live guard-rust ## Check Cargo.lock, the live stage and the Rust version
+check-site: ## Check the website and its fork feed URLs with the pinned generator
+	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
 
-# Cargo.lock lists only crates of this repository. A crate copied into crates/ has no source line,
-# so the names are checked too.
+check-generator: guard-lock ## Check the working generator in isolation and against the website
+	cargo fmt --manifest-path $(MANIFEST) --all --check
+	cargo clippy --manifest-path $(MANIFEST) $(CANDIDATE_TARGET) --workspace --all-targets --locked --offline -- -D warnings
+	cargo test --manifest-path $(MANIFEST) $(CANDIDATE_TARGET) --workspace --locked --offline
+	$(CANDIDATE_EDU) check
+	sh tests/check-feed-ids.sh $(CANDIDATE_EDU)
+
+test-generator-pin: ## Exercise pin resolution in temporary local Git repositories
+	sh tests/check-generator-pin.sh
+
+test-compose-pin: ## Verify that a cached preview image still requires the pin to start
+	sh tests/check-compose-pin.sh
+
+guards: guard-lock guard-rev guard-live guard-rust ## Check the working lockfile, the pin, the live stage and the toolchain
+
 guard-lock:
-	@if [ ! -f Cargo.lock ]; then \
-	  echo "Cargo.lock:1:1: error: there is no Cargo.lock" >&2; \
-	  exit 1; \
-	fi
-	@lines=$$(grep -n '^source = ' Cargo.lock | cut -d: -f1); \
-	for line in $$lines; do \
-	  echo "Cargo.lock:$$line:1: error: Cargo.lock lists a crate from a registry or git; the generator uses the Rust standard library only" >&2; \
-	done; \
-	[ -z "$$lines" ]
-	@crates=$$(sed -n 's/^name = "\(.*\)"$$/\1/p' Cargo.lock | LC_ALL=C sort | tr '\n' ' '); \
-	packages=$$(grep -c '^\[\[package\]\]$$' Cargo.lock); \
-	echo "Cargo.lock: $$crates"; \
-	if [ "$$crates" != "$(CRATES) " ] || [ "$$packages" != $(words $(CRATES)) ]; then \
-	  echo "Cargo.lock:1:1: error: Cargo.lock lists a crate other than $(CRATES); the generator uses the Rust standard library only" >&2; \
-	  exit 1; \
-	fi
+	@sh scripts/check-generator-lock.sh generator/Cargo.lock
+
+# The pin's format, and that its release is on main as far as the history of this clone shows. A
+# shallow clone cannot show it, so a check there notes that and passes; guard-merged fails.
+guard-rev:
+	@sh scripts/resolve-generator.sh --check
+
+# That the pin's release is on main, which needs the full history that CI checks out.
+guard-merged:
+	@sh scripts/resolve-generator.sh --check-merged
+
+resolve-generator: ## Print the absolute path to the pinned workspace for this checkout
+	@sh scripts/resolve-generator.sh
 
 # The live site is built on the checks. The line must be exactly this one.
 guard-live:
@@ -57,12 +73,26 @@ guard-rust:
 	  exit 1; \
 	fi
 
-# The image of the check stage is not kept: no command uses it, and its layers stay in the cache.
-ci: guards ## Run what CI runs: the guards, then the full check in the pinned Docker image
-	docker build --target check --output type=cacheonly .
+# The images of the checks are not kept: no command uses them, and their layers stay in the cache.
+ci: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
+	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
+	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
-preview: ## Build the site with its drafts into preview/, as CI does for each pull request
-	docker build --target preview -o preview .
+preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request
+	$(RESOLVE_PIN) && docker build --target preview $(PINNED_CONTEXT) -o preview .
 
-serve: ## Serve the site with its drafts at http://127.0.0.1:1111, until stopped
-	cargo run --locked -p edu-site -- serve --drafts
+site: ## Build the live site into site/ with the pinned generator, as deploy.yml does for GitHub Pages
+	$(RESOLVE_PIN) && docker build --target site $(PINNED_CONTEXT) \
+	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) -o site .
+
+build: ## Build the live site into public/ with the pinned generator
+	@$(RESOLVE_PIN) && $(PINNED_EDU) build $(if $(BASE_URL_GIVEN),$${BASE_URL:+--base-url "$$BASE_URL"})
+
+serve: ## Preview the website with its pinned generator and drafts
+	@$(RESOLVE_PIN) && $(PINNED_EDU) serve --drafts
+
+serve-candidate: guard-lock ## Preview the website using the working generator and drafts
+	$(CANDIDATE_EDU) serve --drafts
+
+serve-docker: ## Preview the website and drafts in Docker Compose with the pinned generator
+	@$(RESOLVE_PIN) && GENERATOR_CONTEXT="$$workspace" docker compose up --build

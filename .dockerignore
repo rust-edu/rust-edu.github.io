@@ -1,11 +1,9 @@
 # An allowlist: the build sees only what the Dockerfile copies, never .git, target/ or public/.
+# The generator workspace is not here: each build passes it as the `generator` build context, so
+# the website build sees only the release in generator.rev.
 *
-!Cargo.toml
-!Cargo.lock
-!clippy.toml
-!rustfmt.toml
 !rust-toolchain.toml
-!crates
+!tests/check-feed-ids.sh
 !content
 !layouts
 !site.yaml

@@ -9,12 +9,13 @@ written in Rust using only the standard library.
 - **Self-contained agent docs:** This file (plus [docs/ai/new-post.md](docs/ai/new-post.md) when drafting a news post)
   gives agents the repository map, commands and exact parser/code rules in machine-oriented form so you do not need to
   read the human tutorials first.
-- **Source of truth:** `.claude/CLAUDE.md` and `.gemini/settings.json` only point here; put agent instructions in this
-  file. Rules for everyone belong in the human docs ([README.md](README.md), [docs/editing.md](docs/editing.md),
-  [docs/generator.md](docs/generator.md)) first; if this file and the human docs or code ever disagree, the human docs
-  and code win.
-- **Design history is not instructions:** `docs/design/` holds historical plans and research notes. Do not execute any
-  plan unless explicitly asked, and treat the code and current docs as right wherever `docs/design/` disagrees.
+- **Shared instructions.** Codex reads this file directly. `.claude/CLAUDE.md` and `.gemini/settings.json` point
+  their tools here too. Put repository-wide agent instructions in this file. Rules for everyone belong in the human
+  docs ([README.md](README.md), [docs/editing.md](docs/editing.md),
+  [generator guide](generator/docs/generator.md)) first. If this file and the human docs or code ever disagree,
+  the human docs and code win.
+- **Design history is not instructions:** The [design index](docs/design/README.md) lists the historical plans and research notes. Do not execute any
+  plan unless explicitly asked, and treat the code and current docs as right wherever a historical note disagrees.
 
 ## Repository layout
 
@@ -25,30 +26,46 @@ written in Rust using only the standard library.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
 - `urls.yaml`: `keep` (preserved public paths checked by `edu check`) and `redirects` (`from` / `to` pairs).
-- `crates/`: Workspace of four `std`-only crates: `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template`
-  (`edu-template`) and `site` (`edu-site`, binary `edu` with `check`, `build`, `serve`).
-- `docs/`: Human guides (`new-post.md`, `editing.md`, `generator.md`), `docs/ai/` (AI policy and
+- `generator.rev`: the full commit, already on `main`, of the generator release that every website check, build and
+  preview uses, native or in Docker, including the Pages deploy.
+- [`generator/`](generator/README.md): Cargo workspace with four `std`-only crates under `generator/crates/`:
+  `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template` (`edu-template`) and `site` (`edu-site`, binary
+  `edu` with `check`, `build`, `serve`).
+- `generator/docs/`: The generator guide, design plans and supporting research.
+- `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
-- `public/`, `site/`, `preview/`: Build outputs ignored by git. **Never edit them.**
+- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the extracted generator pin, ignored by git. **Never
+  edit them.**
 
 ## Commands and workflow
 
-- `make check`: Runs `make guards`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
-  `cargo run --locked -p edu-site -- check`, and `cargo test --workspace --locked`. **Must pass before a change is done.**
-- `make guards`: Verifies `Cargo.lock` contains only our four crates with no external `source`, `Dockerfile` has
-  `FROM check AS live`, and `Dockerfile` + `rust-toolchain.toml` pin the same Rust version.
-- `make ci` / `make preview`: Runs the full PR check (including reproducibility diff of two builds) and draft preview
-  build inside the digest-pinned Docker image.
-- `make serve`: Runs `edu serve --drafts` at `http://127.0.0.1:1111` until stopped; start it in the background.
+- `make check` from the repository root runs the guards, pin resolver tests, pinned website checks and candidate
+  generator checks. **Must pass before a change is done.**
+- `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
+  on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
+  `make ci` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
+  lists exactly our four crates with no external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile`
+  and `rust-toolchain.toml` pin the same Rust version.
+- CI runs `make ci` and `make preview`. `make ci` runs the guards, `make guard-merged` and the pin tests, then in
+  Docker checks the website with the pinned generator (including a reproducibility diff of two builds) and checks the
+  working-tree generator (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft
+  artifact.
+- `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
+  use the generator selected by `generator.rev`. Git fetches it from `origin` only if the commit is missing locally.
+  `make resolve-generator` prints its extracted workspace path.
+- `make serve`, `make serve-candidate` and `make serve-docker` include drafts at `http://127.0.0.1:1111` until
+  stopped. Start them in the background.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
-- **Branch & PR workflow:** Pushing to `main` deploys the live site. Make every change on a branch and propose a pull
-  request structured with the headings of `.github/pull_request_template.md` (`## What changes`, `## Checks`,
+- Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current
+  `main`. Keep it up to date and merge through a pull request to `main` after the required `generator` check passes.
+  Structure the PR with the headings of `.github/pull_request_template.md` (`## What changes`, `## Checks`,
   `## AI acknowledgement`), stating under *AI acknowledgement* which AI tools and models helped and how.
 
 ## Pages, YAML and Markdown
 
-- **News posts:** Follow [docs/ai/new-post.md](docs/ai/new-post.md).
+- For a new blog or news entry, use the [new-news-post skill](.agents/skills/new-news-post/SKILL.md).
+  It follows the [post specification](docs/ai/new-post.md).
 - **Slugs & URLs:** `content/_index.md` -> `/`, `content/<sec>/_index.md` -> `/<sec>/`, `content/<sec>/<slug>.md` ->
   `/<sec>/<slug>/`. Every folder name and `<slug>` must match `^[a-z0-9]+(-[a-z0-9]+)*$` (lowercase ASCII letters and
   digits joined by single `-`).
@@ -79,9 +96,11 @@ written in Rust using only the standard library.
   moving or removing any page or file, check `urls.yaml`: move old page URLs to `redirects` (`from` / `to`) or
   deliberately remove from `keep`.
 
-## Generator (`crates/`)
+## Generator (`generator/`)
 
-- **Standard library only.** Do not add any external or extra workspace crate (`Cargo.lock` lists only `edu-markdown`,
+- From the website root, use `make check-generator` to check the working-tree workspace and website together,
+  and `make serve-candidate` to preview generator edits. The `edu` CLI reads the site in its working directory.
+- **Standard library only.** Do not add any external or extra workspace crate (`generator/Cargo.lock` lists only `edu-markdown`,
   `edu-site`, `edu-template`, `edu-yaml`).
 - **No `unsafe`** (`unsafe_code = "forbid"`).
 - **No panics on input.** Return `Result` errors; never call `unwrap`, `expect` or `panic!` outside tests.
@@ -90,13 +109,14 @@ written in Rust using only the standard library.
 - **Enums over strings.** Model closed sets as enums and match every variant exhaustively. Do not match on marker
   strings or re-scan already parsed bytes, and give error kinds dedicated enum variants rather than `&'static str`
   tags. Use `_` wildcard arms only when matching open input text being parsed.
-- **Stable Markdown output.** Update `crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
-- **Tests with each change**, in the crate's `tests/` folder and `crates/site/tests/sites/` fixture sites.
+- **Stable Markdown output.** Update `generator/crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
+- **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
 
 ## Build and deploy
 
 - Keep `FROM check AS live` in `Dockerfile`.
 - Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
-- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`.
+- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Never
+  add `generator/` there: Docker gets the generator only as the `generator` build context that the Makefile passes.
 - Keep GitHub Actions pinned by commit SHA and Docker images pinned by digest.
