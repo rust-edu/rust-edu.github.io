@@ -4,7 +4,7 @@
 public.tmp/
 /target
 /generator/target/
-/.cache/generator/
+/.cache/
 preview/
 /site/
 /public/

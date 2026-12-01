@@ -23,8 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, with origin/main, so the guard can confirm that generator.rev names
-          # a release already merged into main. In a shallow clone that guard fails.
+          # The whole history, with origin/main, so `make guard-merged` can confirm that
+          # generator.rev names a release already merged into main. In a shallow clone it fails.
           fetch-depth: 0
       - name: Check the guards and the website and generator in Docker
         # Each error of the guards and of `edu check`, `file:line:col: error: …`, is also written as

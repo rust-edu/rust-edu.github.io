@@ -15,7 +15,7 @@ COPY rust-toolchain.toml ./
 
 # A build context named `generator` replaces this stage. Without one, the build stops here.
 FROM toolchain AS generator
-RUN echo 'Dockerfile: error: pass the generator workspace with --build-context generator=DIR; the Makefile targets do' >&2 \
+RUN echo 'Dockerfile: error: pass the generator workspace with --build-context generator=DIR, as the Makefile targets do; for Compose, run make serve-docker' >&2 \
     && exit 1
 
 # `edu`, built from the workspace in the context. Its own .dockerignore keeps out target/.

@@ -41,13 +41,15 @@ written in Rust using only the standard library.
 
 - `make check` from the repository root runs the guards, pin resolver tests, pinned website checks and candidate
   generator checks. **Must pass before a change is done.**
-- `make guards` validates the format of `generator.rev` and that its commit is on `origin/main` or `upstream/main`
-  (this needs full history; it fails in a shallow clone), and verifies that `generator/Cargo.lock` lists only our four crates with no
+- `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
+  on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
+  `make ci` and CI run, fails there), and verifies that `generator/Cargo.lock` lists exactly our four crates with no
   external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile` and `rust-toolchain.toml` pin the same
   Rust version.
-- CI runs `make ci` and `make preview`. `make ci` runs the guards and pin tests, then in Docker checks the website with
-  the pinned generator (including a reproducibility diff of two builds) and checks the working-tree generator
-  (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft artifact.
+- CI runs `make ci` and `make preview`. `make ci` runs the guards, `make guard-merged` and the pin tests, then in
+  Docker checks the website with the pinned generator (including a reproducibility diff of two builds) and checks the
+  working-tree generator (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft
+  artifact.
 - `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
   use the generator selected by `generator.rev`. Git fetches it from `origin` only if the commit is missing locally.
   `make resolve-generator` prints its extracted workspace path.

@@ -1,6 +1,6 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
-.PHONY: check check-site check-generator test-generator-pin guards guard-lock guard-rev guard-live guard-rust
+.PHONY: check check-site check-generator test-generator-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
 
 MANIFEST := generator/Cargo.toml
@@ -34,13 +34,19 @@ check-generator: guard-lock ## Check the working generator in isolation and agai
 test-generator-pin: ## Exercise pin resolution in temporary local Git repositories
 	sh tests/check-generator-pin.sh
 
-guards: guard-lock guard-rev guard-live guard-rust ## Check the working lockfile, pin format, live stage and toolchain
+guards: guard-lock guard-rev guard-live guard-rust ## Check the working lockfile, the pin, the live stage and the toolchain
 
 guard-lock:
 	@sh scripts/check-generator-lock.sh generator/Cargo.lock
 
+# The pin's format, and that its release is on main as far as the history of this clone shows. A
+# shallow clone cannot show it, so a check there notes that and passes; guard-merged fails.
 guard-rev:
 	@sh scripts/resolve-generator.sh --check
+
+# That the pin's release is on main, which needs the full history that CI checks out.
+guard-merged:
+	@sh scripts/resolve-generator.sh --check-merged
 
 resolve-generator: ## Print the absolute path to the pinned workspace for this checkout
 	@sh scripts/resolve-generator.sh
@@ -65,7 +71,7 @@ guard-rust:
 	fi
 
 # The images of the checks are not kept: no command uses them, and their layers stay in the cache.
-ci: guards resolve-generator test-generator-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
+ci: guards guard-merged resolve-generator test-generator-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
 	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
 	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 

@@ -78,8 +78,8 @@ Run these commands from the website repository root so `edu` reads this site's c
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
 | `make check-generator` | Checks formatting, lints and tests the working-tree generator, then checks the website and fork feed URLs with it. |
 | `make serve-candidate` | Previews the site and drafts with the working-tree generator. |
-| `make guards` | Checks that the pin names a release merged into `main`, the working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
-| `make ci` | Runs what CI runs: the guards and pin tests, then, in Docker, the site check with the pinned generator, which compares two builds, and the working-tree generator's format, lints and tests after the same site check. It needs Docker. |
+| `make guards` | Checks the pin, the working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
+| `make ci` | Runs what CI runs: the guards, `make guard-merged` and the pin tests, then, in Docker, the site check with the pinned generator, which compares two builds, and the working-tree generator's format, lints and tests after the same site check. It needs Docker. |
 | `make preview` | Builds the site with its drafts into `preview/` with the pinned generator, as CI does for the reviewers of a pull request. It needs Docker. |
 | `make site` | Builds the live site into `site/` with the pinned generator, as the deploy does. It needs Docker. |
 | `make serve-docker` | Previews the site and drafts in Docker Compose with the pinned generator at <http://127.0.0.1:1111>. |
@@ -99,16 +99,19 @@ reviewers can see exactly which release the website is adopting.
 
 The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` for `generator-v0.1.0`), and that commit
 must already be on `main`. Forks that copy only `main` fetch the release from there, and a squash or rebase merge
-would leave out a commit that only a pull request's branch holds. `make guard-rev` checks both against `origin/main`,
-or `upstream/main` in a clone of a fork. It needs their history, so in a shallow clone run
-`git fetch --unshallow origin` first. `make resolve-generator` prints the absolute path of the pinned workspace.
-The resolver looks up the commit in local Git history. If it is missing, a shallow clone fetches only that commit from
-`origin`, and a full clone updates `origin/main`. It extracts the commit's `generator/` into
-`.cache/generator/<commit>/` and checks the pinned lockfile. It also records each file's checksum and extracts the
-commit again when a file there changes or goes missing, so an edit in the cache never reaches a build. The Makefile
-passes that folder to Docker as the `generator` build context, and the root `.dockerignore` leaves `generator/` out,
-so the working tree never reaches a website build. Once the commit and the Rust toolchain or Docker image are
-available locally, website builds work offline.
+would leave out a commit that only a pull request's branch holds. `make guards` checks the pin against `origin/main`,
+or `upstream/main` in a clone of a fork, as far as the history of the clone shows. In a shallow clone, or before the
+clone has the release, it notes that it cannot tell. `make guard-merged` fails there instead; `make ci` and CI run it,
+and CI checks out the full history. To run it in a shallow clone, run `git fetch --unshallow origin` first.
+
+`make resolve-generator` prints the absolute path of the pinned workspace. The resolver looks up the commit in local
+Git history. If it is missing, a shallow clone fetches only that commit from `origin`, and a full clone updates
+`origin/main`. It extracts the commit's `generator/` into `.cache/generator/<commit>/` and checks the pinned lockfile.
+It also records each file's checksum and extracts the commit again when a file there changes or goes missing, or when
+a file is added outside `target/` and hidden files and folders, so an edit in the cache never reaches a build. The
+Makefile passes that folder to Docker as the `generator` build context, and the root `.dockerignore` leaves
+`generator/` out, so the working tree never reaches a website build. Once the commit and the Rust toolchain or Docker
+image are available locally, website builds work offline.
 
 #### Upgrade or roll back the generator
 
@@ -162,6 +165,8 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
+- `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
+  Windows does by default. The scripts, the guards and the builds read the files byte by byte.
 - CI runs `make ci` and `make preview`. `ci.yml` adds only what belongs to GitHub: when the checks run, what they
   may read, the errors shown on the lines of a pull request, and the preview as a download. Put a new check in the
   `Makefile`, so that it runs on a laptop too.

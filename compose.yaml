@@ -1,7 +1,9 @@
 # A preview of the site at http://127.0.0.1:1111, drafts too, built again after each change:
 #   make serve-docker
 # It runs `docker compose up --build` with GENERATOR_CONTEXT set to the generator release in
-# generator.rev, the workspace that scripts/resolve-generator.sh prints.
+# generator.rev, the workspace that scripts/resolve-generator.sh prints. A plain
+# `docker compose up` passes no generator, and the Dockerfile stops with a hint; other commands,
+# such as `docker compose down`, need no generator.
 # Ctrl-C stops it. The server reads the files of the site, mounted read-only, and writes nothing.
 services:
   site:
@@ -9,7 +11,7 @@ services:
       context: .
       target: serve
       additional_contexts:
-        generator: "${GENERATOR_CONTEXT:?start the preview with make serve-docker, which sets it to the release in generator.rev}"
+        generator: "${GENERATOR_CONTEXT:-}"
     init: true
     ports:
       - "127.0.0.1:1111:1111"
