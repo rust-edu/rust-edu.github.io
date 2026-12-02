@@ -56,8 +56,9 @@ lock_versions=$(git cat-file blob "$commit:generator/Cargo.lock" | sed -n 's/^ve
 
 # The files that make generator/ a repository of its own: a release from before them would export a
 # workspace whose README and CI still expect this repository around it.
-for file in .github/workflows/ci.yml .gitignore AGENTS.md LICENSE Makefile README.md SECURITY.md \
-    Cargo.toml Cargo.lock clippy.toml rustfmt.toml crates/site/Cargo.toml scripts/check-lock.sh; do
+for file in .dockerignore .gitattributes .github/workflows/ci.yml .gitignore AGENTS.md LICENSE \
+    Makefile README.md SECURITY.md Cargo.toml Cargo.lock clippy.toml rustfmt.toml \
+    crates/site/Cargo.toml scripts/check-lock.sh; do
     git cat-file -e "$commit:generator/$file" 2> /dev/null \
         || fail "$tag lacks generator/$file, which the standalone repository needs; export a later release"
 done
@@ -78,13 +79,14 @@ stage=$work/edu
 # The files exactly as committed: no line-ending conversion here or in the new repository. GitHub
 # reads SHA-1 repositories only.
 git -c core.autocrlf=false -c core.eol=lf archive --format=tar -o "$work/release.tar" "$commit:generator"
-git init -q -b main --object-format=sha1 "$stage"
+git init -q -b main --object-format=sha1 --template= "$stage"
 tar -xf "$work/release.tar" -C "$stage"
 git cat-file blob "$commit:rust-toolchain.toml" > "$stage/rust-toolchain.toml"
 sh scripts/check-generator-lock.sh --pinned "$stage/Cargo.lock" > /dev/null || fail "$tag has an invalid generator/Cargo.lock"
 
-# Relative links of the Markdown files, outside code, must name a file or folder of the export. The
-# fixture sites of the tests hold pages whose links are the site's own, so they are left out.
+# Links of the Markdown files, outside code, other than http://, https://, mailto: and # links, must
+# name a file or folder of the export; GitHub resolves a leading / from the root of the repository.
+# The fixture sites of the tests hold pages whose links are the site's own, so they are left out.
 links_awk='
 function blanks(n,  s) { s = ""; while (n-- > 0) s = s " "; return s }
 /^ *(```|~~~)/ { fence = !fence; next }
@@ -102,7 +104,7 @@ fence { next }
     line = text line; done = 0
     while (match(line, /\]\([^) ]+\)/)) {
         target = substr(line, RSTART + 2, RLENGTH - 3)
-        if (target !~ /^(https?:|mailto:|#|\/)/) print FNR ":" (done + RSTART + 2) ":" target
+        if (target !~ /^(https?:\/\/|mailto:|#)/) print FNR ":" (done + RSTART + 2) ":" target
         done += RSTART + RLENGTH - 1
         line = substr(line, RSTART + RLENGTH)
     }
@@ -112,7 +114,12 @@ broken=0
 while IFS= read -r doc; do
     awk "$links_awk" "$doc" > "$work/links"
     while IFS=: read -r line col target; do
-        path=$(dirname "$doc")/${target%%#*}
+        clean=${target%%#*}
+        case $clean in
+            //* | '') path= ;;
+            /*) path=$stage$clean ;;
+            *) path=$(dirname "$doc")/$clean ;;
+        esac
         if [ -d "$path" ]; then
             real=$(cd "$path" && pwd -P)
         elif [ -e "$path" ]; then
@@ -133,7 +140,7 @@ while IFS= read -r doc; do
 done < "$work/docs"
 [ "$broken" -eq 0 ] || fail "$tag has links that would break in the standalone repository"
 
-date=$(git log -1 --format=%cI "$commit")
+date=$(git log --no-show-signature -1 --format=%cI "$commit")
 cat > "$work/message" << EOF
 Import edu $version from rust-edu.github.io
 
@@ -143,21 +150,22 @@ rust-toolchain.toml beside it. The history of these files before this commit
 stays in that repository:
 $source_url/commits/$commit/generator
 EOF
-# The date of the release commit, so that an export of the same release by the same person gives the
-# same commit.
+# The date of the release commit, and no signature, so that an export of the same release by the
+# same person gives the same commit and tag.
 git -C "$stage" -c core.autocrlf=false -c core.safecrlf=false add --all --force
-GIT_AUTHOR_DATE=$date GIT_COMMITTER_DATE=$date git -C "$stage" commit -q -F "$work/message"
+GIT_AUTHOR_DATE=$date GIT_COMMITTER_DATE=$date \
+    git -C "$stage" -c commit.gpgsign=false commit -q -F "$work/message"
 
 # Each file of the export has the object ID that the release gave it, and no file is missing or extra.
-git ls-tree -r "$commit:generator" > "$work/expected"
-git ls-tree "$commit" rust-toolchain.toml >> "$work/expected"
-git -C "$stage" ls-tree -r HEAD > "$work/exported"
+git -c core.quotePath=false ls-tree -r "$commit:generator" > "$work/expected"
+git -c core.quotePath=false ls-tree "$commit" rust-toolchain.toml >> "$work/expected"
+git -C "$stage" -c core.quotePath=false ls-tree -r HEAD > "$work/exported"
 LC_ALL=C sort -o "$work/expected" "$work/expected"
 LC_ALL=C sort -o "$work/exported" "$work/exported"
 diff "$work/expected" "$work/exported" >&2 || fail "the exported files differ from $tag"
 
 printf 'edu %s\n\nExported from %s (%s) of %s.\n' "$version" "$tag" "$commit" "$source_url" > "$work/tag"
-GIT_COMMITTER_DATE=$date git -C "$stage" tag -a "v$version" -F "$work/tag"
+GIT_COMMITTER_DATE=$date git -C "$stage" -c tag.gpgSign=false tag -a "v$version" -F "$work/tag"
 exported=$(git -C "$stage" rev-parse HEAD)
 
 if [ -d "$dest" ]; then rmdir "$dest" || fail "cannot replace the empty directory $dest"; fi

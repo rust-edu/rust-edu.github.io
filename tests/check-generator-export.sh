@@ -72,9 +72,26 @@ LC_ALL=C sort "$work/exported" | cmp -s - "$work/expected" || fail 'the export h
 sh scripts/check-lock.sh Cargo.lock > /dev/null || fail "the export's own lockfile guard fails"
 grep -Fq "push origin main v$version" "$work/output" || fail 'the export does not print how to publish it'
 
-# The same release, exported again by the same person, gives the same commit and tag.
+# .gitattributes keeps LF line endings even when Git is configured to check out CRLF.
+git -c core.autocrlf=true clone -q "file://$work/edu" "$work/crlf"
+sh "$work/crlf/scripts/check-lock.sh" "$work/crlf/Cargo.lock" > /dev/null \
+    || fail 'the exported lockfile guard failed in a core.autocrlf=true checkout'
+cmp -s "$work/crlf/crates/markdown/tests/golden/home.html" "$work/edu/crates/markdown/tests/golden/home.html" \
+    || fail '.gitattributes did not keep LF line endings in golden HTML'
+
+# The same release, exported again by the same person, gives the same commit and tag, even when
+# this clone leaves non-ASCII paths unquoted and the user's Git config asks to sign commits and tags.
 cd "$work/site"
-sh scripts/export-generator.sh "generator-v$version" "$work/edu-again" > /dev/null
+git config core.quotePath false
+cat > "$work/gitconfig" << 'EOF'
+[commit]
+	gpgsign = true
+[tag]
+	gpgSign = true
+[gpg]
+	program = false
+EOF
+GIT_CONFIG_GLOBAL="$work/gitconfig" sh scripts/export-generator.sh "generator-v$version" "$work/edu-again" > /dev/null
 [ "$(git -C "$work/edu-again" rev-parse HEAD "v$version")" = "$(git -C "$work/edu" rev-parse HEAD "v$version")" ] \
     || fail 'a second export of the release differs'
 
@@ -105,21 +122,34 @@ release 'Release without the security policy'
 reject 'lacks generator/SECURITY.md' generator-v0.0.2 "$work/x"
 git checkout -q "$released" -- generator/SECURITY.md
 
-# A link out of generator/ breaks in the standalone repository; one in code, or to a file of the
-# export, does not.
+git rm -q generator/.gitattributes
+set_version 0.0.5
+release 'Release without .gitattributes'
+reject 'lacks generator/.gitattributes' generator-v0.0.5 "$work/x"
+git checkout -q "$released" -- generator/.gitattributes
+
+# A link out of generator/, relative or from /, breaks in the standalone repository; one in code,
+# or to a file of the export, does not.
 lines=$(wc -l < generator/docs/generator.md)
 cat >> generator/docs/generator.md << 'EOF'
-See the [website](../../README.md#check-locally), the [README](../README.md) and `[code](../../x.md)`.
+See the [website](../../README.md#check-locally), the [editing guide](/docs/editing.md),
+[another](//example.org/x), the [README](../README.md), the [root README](/README.md#run-the-checks)
+and `[code](../../x.md)` or `[/docs/editing.md](/docs/editing.md)`.
 
 ```text
 [a fence](../../y.md)
+[another](/docs/editing.md)
 ```
 EOF
 set_version 0.0.3
 release 'Release with a link out of the workspace'
 reject "generator/docs/generator.md:$((lines + 1)):19: error: \`../../README.md#check-locally\` is not a file of the standalone repository" \
     generator-v0.0.3 "$work/x"
-[ "$(grep -c ': error: `' "$work/error")" = 1 ] || { cat "$work/error" >&2; fail 'expected exactly one broken link'; }
+grep -Fq -- "generator/docs/generator.md:$((lines + 1)):71: error: \`/docs/editing.md\` is not a file of the standalone repository" "$work/error" \
+    || { cat "$work/error" >&2; fail 'missing /docs/editing.md rejection'; }
+grep -Fq -- "generator/docs/generator.md:$((lines + 2)):11: error: \`//example.org/x\` is not a file of the standalone repository" "$work/error" \
+    || { cat "$work/error" >&2; fail 'missing //example.org/x rejection'; }
+[ "$(grep -c ': error: `' "$work/error")" = 3 ] || { cat "$work/error" >&2; fail 'expected exactly three broken links'; }
 [ ! -e "$work/x" ] || fail 'a refused export left files behind'
 git checkout -q "$released" -- generator/docs/generator.md
 
