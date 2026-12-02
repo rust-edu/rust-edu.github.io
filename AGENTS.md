@@ -51,8 +51,9 @@ written in Rust using only the standard library.
 - CI routes each PR by its changed files (`scripts/classify-changes.sh`, both sides of renames, deleted paths
   included). Website inputs, `generator.rev` and docs run `make ci-site` (guards, `make guard-merged`, pin tests,
   then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft
-  artifact). `generator/` runs `make ci-generator` (guards, pin resolver and export tests, then in Docker the same website
-  check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown paths run both.
+  artifact). `generator/` runs `make ci-generator` (guards, pin resolver, export and release tests, then in Docker
+  the same website check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown
+  paths run both.
   The required `generator` job passes only if every needed check passed. `make ci` runs everything, including
   `make test-ci-routing`. Give any new top-level path a group in `scripts/classify-changes.sh`.
 - `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
@@ -64,7 +65,7 @@ written in Rust using only the standard library.
   `make verify-generator-release URL=… TAG=vX.Y.Z` installs and uses it as a new user would
   ([README](README.md#export-a-release-to-rust-eduedu)). Maintainers run them; never push to `rust-edu/edu` or create
   tags unless asked. `make test-generator-release` runs both on the working tree; it builds the workspace three
-  times, so `make check` leaves it out. Run it after changing `scripts/verify-generator-release.sh`.
+  times, so `make check` leaves it out and `make ci-generator` runs it.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
 - Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current

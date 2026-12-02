@@ -40,7 +40,8 @@ test-generator-pin: ## Exercise pin resolution in temporary local Git repositori
 test-generator-export: ## Exercise the export of a generator release, made from the working generator/, in temporary Git repositories
 	sh tests/check-generator-export.sh
 
-# Not part of `make check`: it builds the workspace three times, with the Rust of rust-toolchain.toml.
+# Not part of `make check`, but of `ci-generator`, which runs it instead of test-generator-export: it
+# builds the workspace three times, with the Rust of rust-toolchain.toml and with the default Rust.
 test-generator-release: ## Also install and use that export as a new user would, from a file:// URL
 	sh tests/check-generator-export.sh --release
 
@@ -110,7 +111,7 @@ ci: test-ci-routing ci-site ci-generator ## Run every check of CI: the routing t
 ci-site: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## CI's site check: the guards and pin tests, then the website with the pinned generator in Docker
 	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
 
-ci-generator: guards test-generator-pin test-generator-export ## CI's generator check: the working generator's format, lints and tests after the website check, in Docker
+ci-generator: guards test-generator-pin test-generator-release ## CI's generator check: the guards, the pin, export and release tests, then the working generator's format, lints and tests after the website check, in Docker
 	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
 preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request

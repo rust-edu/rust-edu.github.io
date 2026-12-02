@@ -87,7 +87,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 | `make guards` | Checks the pin, the working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
 | `make ci` | Runs every check of CI: the routing tests, `make ci-site` and `make ci-generator`. It needs Docker. |
 | `make ci-site` | CI's site check: the guards, `make guard-merged` and the pin tests, then, in Docker, the site check with the pinned generator, which compares two builds. It needs Docker. |
-| `make ci-generator` | CI's generator check: the guards, the pin resolver test and the export test, then, in Docker, the same site check with the working-tree generator, followed by its format, lints and tests. It needs Docker. |
+| `make ci-generator` | CI's generator check: the guards, the pin resolver test and `make test-generator-release`, then, in Docker, the same site check with the working-tree generator, followed by its format, lints and tests. It needs Docker and Rust. |
 | `make preview` | Builds the site with its drafts into `preview/` with the pinned generator, as CI does for the reviewers of a pull request. It needs Docker. |
 | `make site` | Builds the live site into `site/` with the pinned generator, as the deploy does. It needs Docker. |
 | `make serve-docker` | Previews the site and drafts in Docker Compose with the pinned generator at <http://127.0.0.1:1111>. |
@@ -161,8 +161,8 @@ repository keeps the history before it.
 `make test-generator-export` exports a release made from the working tree in temporary repositories, so a change to
 `generator/` that would break the standalone repository, such as a relative link out of it, fails `make check`.
 `make test-generator-release` then runs step 3 on that export, from a `file://` URL. It builds the workspace three
-times with the Rust of `rust-toolchain.toml`, so `make check` leaves it out: run it after a change to
-`scripts/verify-generator-release.sh` and before a release.
+times, with the Rust of `rust-toolchain.toml` and with the default Rust, so `make check` leaves it out and
+`make ci-generator` runs it, on CI with the runner's Rust.
 
 ### Preview of a pull request
 The checks of each pull request that runs the site check attach the site with its drafts as `site-preview`; its

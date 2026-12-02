@@ -76,8 +76,9 @@ jobs:
           if-no-files-found: error
 
   candidate:
-    # The generator in the checkout: the website check, feed IDs and two builds with it, then its
-    # format, lints and tests.
+    # The generator in the checkout: a release exported from it, installed and used with the runner's
+    # Rust as a new user would; then, in Docker, the website check, feed IDs and two builds with it,
+    # and its format, lints and tests.
     needs: changes
     if: needs.changes.outputs.generator == 'true'
     runs-on: ubuntu-latest
@@ -88,7 +89,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check the guards and the working generator in Docker
+      - name: Check the guards, a release export and the working generator in Docker
         run: |
           set -o pipefail
           make ci-generator 2>&1 | sed -u -E -f .github/annotate-errors.sed
