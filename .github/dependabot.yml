@@ -20,10 +20,14 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/"
+    cooldown:
+      default-days: 7
     patterns: ["*"]
     multi-ecosystem-group: "rust"
 
   - package-ecosystem: "rust-toolchain"
     directory: "/"
+    cooldown:
+      default-days: 7
     patterns: ["*"]
     multi-ecosystem-group: "rust"

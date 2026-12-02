@@ -72,7 +72,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the native site and generator checks, the guards, the pin resolver tests and the CI routing tests. Run it before proposing a change. |
+| `make check` | Runs the native site and generator checks, the guards, the pin resolver, CI routing and offline Rust cooldown tests. Run it before proposing a change. |
 | `make check-site` | Checks pages, links and fork feed URLs with the pinned generator. |
 | `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
@@ -170,9 +170,14 @@ triggers the site deployment.
   stops a bad push from publishing. Keep it; the guards fail when it changes.
 - `rust-toolchain.toml` and the `FROM` tag of the `Dockerfile` name the same Rust. Change them together; the guards
   fail when they differ.
+- Each changed Rust pin must be at least seven days old before merging. The required PR check uses the Rust
+  release's publication time and the Docker Hub push time for the exact image digest. Both periods are set in
+  `.github/dependabot.yml`. Run `make guard-rust-cooldown` locally to compare with `origin/main`, or set
+  `RUST_COOLDOWN_BASE` to the PR base commit. The check uses Ruby and only contacts a registry when its pin changes.
+  If a pin is too recent, rerun the check after the UTC time it prints.
 - `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
   Windows does by default. The scripts, the guards and the builds read the files byte by byte.
-- CI runs the checks that the changed files of a pull request call for. `scripts/classify-changes.sh` sorts each
+- CI checks the Rust cooldown on every pull request, then runs the checks its changed files call for. `scripts/classify-changes.sh` sorts each
   path, counting both sides of a rename and the removed files: the website's inputs, `generator.rev` and the docs
   run `make ci-site` and `make preview`; `generator/` runs `make ci-generator`; the shared tooling (`Makefile`,
   `Dockerfile`, `.dockerignore`, `compose.yaml`, `rust-toolchain.toml`, `scripts/`, `tests/`, `.github/`) and any
