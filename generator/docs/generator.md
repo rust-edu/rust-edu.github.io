@@ -1,9 +1,9 @@
 # The generator
 
-For people who maintain or change the generator. Crate paths in this guide start at the Cargo workspace root, `generator/`.
+For people who maintain or change the generator. Crate paths in this guide start at the root of the Cargo workspace.
 For installation, library use and workspace checks, see the [generator README](../README.md).
-To change a website page, see the [editing guide](../../docs/editing.md). For local checks and deployment,
-see the [website README](../../README.md).
+To change a page of rust-edu.org, see its [editing guide](https://github.com/rust-edu/rust-edu.github.io/blob/main/docs/editing.md). For that site's checks and
+deployment, see the [website README](https://github.com/rust-edu/rust-edu.github.io/blob/main/README.md).
 
 The site is built by its own small generator, which uses only the Rust standard library. It replaced Zola;
 [Plan 0002](design/Plan-0002—Own-Markdown-Site-Generator.md) records why and how.
@@ -77,7 +77,7 @@ flowchart LR
 - **Only the site's own files:** The generator refuses symbolic links, which could bring files from outside the
   repository into the site, and leaves out files and folders whose names start with `.`, such as `.DS_Store`.
 
-[The website editing guide](../../docs/editing.md) lists the types of file, the keys of a page's header and the Markdown, as an editor sees
+[The website editing guide](https://github.com/rust-edu/rust-edu.github.io/blob/main/docs/editing.md) lists the types of file, the keys of a page's header and the Markdown, as an editor sees
 them.
 
 ## Rules for a change
@@ -85,9 +85,8 @@ them.
 These hold for every change to `crates/`, whoever writes it.
 
 - **Standard library only.** Do not add a crate. `Cargo.lock` lists only the four crates of this workspace
-  (`edition = "2024"`, `rust-version = "1.99"`). `make guards` fails, on a laptop and in CI, when it lists a crate
-  from a registry or git, or any crate but these four, and the Docker build compiles and tests with
-  `--network=none --locked --offline` inside an image pinned by digest.
+  (`edition = "2024"`, `rust-version = "1.99"`). `make check` fails, on a laptop and in CI, when it lists a crate
+  from a registry or git, or any crate but these four, and it lints and tests with `--locked --offline`.
 - **No `unsafe`.** The workspace forbids it (`unsafe_code = "forbid"`).
 - **No panics on input.** Return an error instead of calling `unwrap`, `expect` or `panic!`; only tests may call
   them. A seeded random-input test in each parser crate checks 5,000 damaged inputs per run.
@@ -102,5 +101,5 @@ These hold for every change to `crates/`, whoever writes it.
 - **Tests with each change.** Each crate has a `tests/` folder, and `crates/site/tests/sites/` holds small example
   sites.
 
-Run `make check` from the website root before a change is done; the [README](../../README.md#check-locally) lists it with the other
-commands. When a check or a test fails, fix the cause; do not weaken the check to make it pass.
+Run `make check` in the workspace before a change is done; the [README](../README.md#run-the-checks) lists the
+commands that it runs. When a check or a test fails, fix the cause; do not weaken the check to make it pass.
