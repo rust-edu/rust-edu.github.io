@@ -1,7 +1,8 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
-.PHONY: check check-site check-generator test-generator-pin test-compose-pin guards guard-lock guard-rev guard-merged guard-live guard-rust
-.PHONY: resolve-generator build serve serve-candidate serve-docker ci preview site
+.PHONY: check check-site check-generator test-generator-pin test-compose-pin test-ci-routing guards guard-lock guard-rev guard-merged guard-live guard-rust
+.PHONY: resolve-generator build serve serve-candidate serve-docker ci ci-site ci-generator preview site
+
 .PHONY: guard-rust-cooldown test-rust-cooldown
 
 MANIFEST := generator/Cargo.toml
@@ -20,7 +21,7 @@ BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
 PINNED_CONTEXT = --build-context generator="$$workspace"
 CANDIDATE_CONTEXT = --build-context generator=generator
 
-check: guards check-site check-generator test-generator-pin test-rust-cooldown ## Check both the pinned website and working generator
+check: guards check-site check-generator test-generator-pin test-ci-routing test-rust-cooldown ## Check both the pinned website and working generator
 
 check-site: ## Check the website and its fork feed URLs with the pinned generator
 	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
@@ -37,6 +38,9 @@ test-generator-pin: ## Exercise pin resolution in temporary local Git repositori
 
 test-compose-pin: ## Verify that a cached preview image still requires the pin to start
 	sh tests/check-compose-pin.sh
+
+test-ci-routing: ## Exercise which CI checks each kind of change runs, and the required status
+	sh tests/check-ci-routing.sh
 
 test-rust-cooldown: ## Exercise the cooldown without contacting either registry
 	ruby tests/check-rust-cooldown.rb
@@ -80,9 +84,15 @@ guard-rust:
 	  exit 1; \
 	fi
 
-# The images of the checks are not kept: no command uses them, and their layers stay in the cache.
-ci: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## Run what CI runs: the guards, then the pinned website and working generator in Docker
+# CI runs `ci-site`, `ci-generator` or both, as scripts/classify-changes.sh decides from the changed
+# files; `ci` runs everything. The images of the checks are not kept: no command uses them, and
+# their layers stay in the cache.
+ci: test-ci-routing ci-site ci-generator ## Run every check of CI: the routing tests, then the site and generator checks in Docker
+
+ci-site: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## CI's site check: the guards and pin tests, then the website with the pinned generator in Docker
 	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
+
+ci-generator: guards test-generator-pin ## CI's generator check: the working generator's format, lints and tests after the website check, in Docker
 	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
 preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request
