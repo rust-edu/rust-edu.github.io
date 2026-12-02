@@ -1,5 +1,5 @@
 # Checks and builds the site in Docker, then publishes it with GitHub Pages, at the address that
-# Pages gives: rust-edu.org, or the Pages site of a fork. It runs on each push to main, and by hand
+# Pages gives: rust-edu.org, or the Pages site of a fork. It runs on pushes that affect the website or its build, and by hand
 # under Actions → Deploy to GitHub Pages → Run workflow. It needs Settings → Pages → Source set to
 # "GitHub Actions".
 name: Deploy to GitHub Pages
@@ -7,6 +7,22 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    # Website builds read the release selected by generator.rev. Changes to its working copy,
+    # contributor guides and PR-only tooling can land without publishing another copy of the site.
+    paths-ignore:
+      - 'generator/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'LICENSE'
+      - '.agents/**'
+      - '.claude/**'
+      - '.gemini/**'
+      - '.github/workflows/ci.yml'
+      - '.github/pull_request_template.md'
+      - '.github/dependabot.yml'
+      - '.github/annotate-errors.sed'
   workflow_dispatch:
 
 permissions:

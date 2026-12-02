@@ -39,8 +39,9 @@ test-generator-pin: ## Exercise pin resolution in temporary local Git repositori
 test-compose-pin: ## Verify that a cached preview image still requires the pin to start
 	sh tests/check-compose-pin.sh
 
-test-ci-routing: ## Exercise which CI checks each kind of change runs, and the required status
+test-ci-routing: ## Exercise PR check routing, the required status and Pages push filters
 	sh tests/check-ci-routing.sh
+	ruby tests/check-pages-trigger.rb
 
 test-rust-cooldown: ## Exercise the cooldown without contacting either registry
 	ruby tests/check-rust-cooldown.rb

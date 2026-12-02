@@ -117,6 +117,9 @@ written in Rust using only the standard library.
 
 ## Build and deploy
 
+- Pages publishes on website and build changes to `main`. Generator-only and documentation-only pushes skip deployment.
+  Manual runs use the Pages base URL. Exercise the push filters with `make test-ci-routing`.
+
 - Keep `FROM check AS live` in `Dockerfile`.
 - Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
