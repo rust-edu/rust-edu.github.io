@@ -39,17 +39,20 @@ written in Rust using only the standard library.
 
 ## Commands and workflow
 
-- `make check` from the repository root runs the guards, pin resolver tests, pinned website checks and candidate
-  generator checks. **Must pass before a change is done.**
+- `make check` from the repository root runs the guards, pin resolver and CI routing tests, pinned website checks
+  and candidate generator checks. **Must pass before a change is done.**
 - `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
   on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
-  `make ci` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
+  `make ci-site` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
   lists exactly our four crates with no external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile`
   and `rust-toolchain.toml` pin the same Rust version.
-- CI runs `make ci` and `make preview`. `make ci` runs the guards, `make guard-merged` and the pin tests, then in
-  Docker checks the website with the pinned generator (including a reproducibility diff of two builds) and checks the
-  working-tree generator (`fmt`, `clippy`, tests and the same website check). `make preview` builds the draft
-  artifact.
+- CI routes each PR by its changed files (`scripts/classify-changes.sh`, both sides of renames, deleted paths
+  included). Website inputs, `generator.rev` and docs run `make ci-site` (guards, `make guard-merged`, pin tests,
+  then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft
+  artifact). `generator/` runs `make ci-generator` (guards, pin resolver test, then in Docker the same website
+  check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown paths run both.
+  The required `generator` job passes only if every needed check passed. `make ci` runs everything, including
+  `make test-ci-routing`. Give any new top-level path a group in `scripts/classify-changes.sh`.
 - `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
   use the generator selected by `generator.rev`. Git fetches it from `origin` only if the commit is missing locally.
   `make resolve-generator` prints its extracted workspace path.
@@ -113,6 +116,9 @@ written in Rust using only the standard library.
 - **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
 
 ## Build and deploy
+
+- Pages publishes on website and build changes to `main`. Generator-only and documentation-only pushes skip deployment.
+  Manual runs use the Pages base URL. Exercise the push filters with `make test-ci-routing`.
 
 - Keep `FROM check AS live` in `Dockerfile`.
 - Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.

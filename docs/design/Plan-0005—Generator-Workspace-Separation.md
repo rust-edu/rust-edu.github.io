@@ -7,7 +7,10 @@ The first release, [`generator-v0.1.0`](https://github.com/rust-edu/rust-edu.git
 points to the reviewed workspace merge from [PR #48](https://github.com/rust-edu/rust-edu.github.io/pull/48).
 Native and Docker website builds, the Compose preview and the Pages deploy use the release commit in
 [`generator.rev`](../../generator.rev) ([issue #29](https://github.com/rust-edu/rust-edu.github.io/issues/29),
-[issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)).
+[issue #30](https://github.com/rust-edu/rust-edu.github.io/issues/30)). Each pull request runs the site check, the
+generator check or both, as its changed files call for, behind the one required `generator` status
+([issue #31](https://github.com/rust-edu/rust-edu.github.io/issues/31)). Unlike step 3 below, the classifier lists
+changed paths with `--no-renames`, since rename detection would hide the old side of a rename.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a

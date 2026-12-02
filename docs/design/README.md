@@ -18,7 +18,7 @@ A plan sets a goal and the steps to it. Its status is the one written at the top
 | [0002 — Own Markdown Site Generator](../../generator/docs/design/Plan-0002—Own-Markdown-Site-Generator.md) | Replacing Zola with a generator on the Rust standard library, built in Docker and published by GitHub Pages | steps 0–8 done | the generator |
 | [0003 — Visual Refresh and Page Speed](Plan-0003—Visual-Refresh-and-Page-Speed.md) | A simpler look and lighter pages, in the stylesheet, the layouts and the images | proposed | the site |
 | [0004 — Minifier Crate](../../generator/docs/design/Plan-0004—Minifier-Crate.md) | A fifth crate that publishes the stylesheet without its comments and indentation | proposed | the generator |
-| [0005 — Generator Workspace Separation](Plan-0005—Generator-Workspace-Separation.md) | A reusable generator workspace in this repository, a pinned release for the website, and separate CI checks | website builds and the deploy use the release pin | the generator and site |
+| [0005 — Generator Workspace Separation](Plan-0005—Generator-Workspace-Separation.md) | A reusable generator workspace in this repository, a pinned release for the website, and separate CI checks | website builds and the deploy use the release pin; PR checks follow the changed files | the generator and site |
 | [0007 — Images for News Posts](Plan-0007—Post-Images.md) | Photos beside each post, left out of the live site while the post is a draft, and a Rust command that resizes them in their original format | revised after review | the site and generator |
 
 ## Research
