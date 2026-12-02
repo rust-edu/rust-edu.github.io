@@ -4,7 +4,7 @@
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci ci-site ci-generator preview site
 
 .PHONY: guard-rust-cooldown test-rust-cooldown
-.PHONY: test-generator-export export-generator verify-generator-release
+.PHONY: test-generator-export test-generator-release export-generator verify-generator-release
 
 MANIFEST := generator/Cargo.toml
 # Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
@@ -39,6 +39,10 @@ test-generator-pin: ## Exercise pin resolution in temporary local Git repositori
 
 test-generator-export: ## Exercise the export of a generator release, made from the working generator/, in temporary Git repositories
 	sh tests/check-generator-export.sh
+
+# Not part of `make check`: it builds the workspace three times, with the Rust of rust-toolchain.toml.
+test-generator-release: ## Also install and use that export as a new user would, from a file:// URL
+	sh tests/check-generator-export.sh --release
 
 # A release goes to its own repository, rust-edu/edu, as README.md (Export a release) describes. The
 # two targets take their arguments from the command line, as in

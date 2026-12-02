@@ -11,6 +11,12 @@ this one.
   their tools here too. Rules for everyone belong in the human docs ([README.md](README.md) and the
   [generator guide](docs/generator.md)) first. If this file and the human docs or code ever disagree, the human docs
   and code win.
+- **Inside rust-edu.github.io.** Until the website at
+  [rust-edu/rust-edu.github.io](https://github.com/rust-edu/rust-edu.github.io) builds with releases of this
+  repository, this workspace is also its `generator/` folder. There, that repository's
+  [AGENTS.md](https://github.com/rust-edu/rust-edu.github.io/blob/main/AGENTS.md) governs wherever the two differ:
+  run its `make check` from its root, which also checks the website and the export of this workspace with your
+  change, tag releases `generator-v<version>`, and merge after its `generator` status passes.
 - **Design history is not instructions:** The [design index](docs/design/README.md) lists the historical plans and
   research notes. Do not execute any plan unless explicitly asked, and treat the code and current docs as right
   wherever a historical note disagrees.
@@ -38,8 +44,8 @@ this one.
 - Start each change on a prefixed branch from current `main` and merge it through a pull request after the `check`
   status passes. Structure the PR with the headings of `.github/pull_request_template.md` (`## What changes`,
   `## Checks`, `## AI acknowledgement`), stating under *AI acknowledgement* which AI tools and models helped and how.
-- A release is an annotated `v<version>` tag on `main`, with `[workspace.package] version` in `Cargo.toml` and
-  `Cargo.lock` already at that version.
+- A release is an annotated `v<version>` tag on `main`, with `[workspace.package] version` in `Cargo.toml`,
+  `Cargo.lock` and the install commands of `README.md` already at that version.
 
 ## Rules for a change
 

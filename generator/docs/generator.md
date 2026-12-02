@@ -101,5 +101,6 @@ These hold for every change to `crates/`, whoever writes it.
 - **Tests with each change.** Each crate has a `tests/` folder, and `crates/site/tests/sites/` holds small example
   sites.
 
-Run `make check` in the workspace before a change is done; the [README](../README.md#run-the-checks) lists the
-commands that it runs. When a check or a test fails, fix the cause; do not weaken the check to make it pass.
+Run `make check` in the workspace before a change is done, or from the root of rust-edu.github.io for a change
+made in its `generator/` folder; the [README](../README.md#run-the-checks) lists the commands that it runs. When a
+check or a test fails, fix the cause; do not weaken the check to make it pass.

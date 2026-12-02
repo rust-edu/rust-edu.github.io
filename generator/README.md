@@ -121,5 +121,9 @@ The lockfile check fails when `Cargo.lock` lists a crate from a registry or Git,
 The [generator guide](docs/generator.md) lists the rules for a change, and [AGENTS.md](AGENTS.md) repeats them
 for AI coding agents. To report a vulnerability, see the [security policy](SECURITY.md).
 
+While rust-edu.github.io keeps this workspace as its `generator/` folder, run `make check` from the root
+of that repository for a change made there instead: it also checks the website and the export of the
+workspace to rust-edu/edu with the change.
+
 rust-edu.org pins one release of this workspace and moves the pin in a pull request of its own; its README
 describes [how its builds select the generator](https://github.com/rust-edu/rust-edu.github.io#how-builds-select-the-generator).

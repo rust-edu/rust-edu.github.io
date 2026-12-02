@@ -63,7 +63,8 @@ written in Rust using only the standard library.
 - `make export-generator TAG=generator-vX.Y.Z DEST=…` exports a tagged release into a new one-commit repository, and
   `make verify-generator-release URL=… TAG=vX.Y.Z` installs and uses it as a new user would
   ([README](README.md#export-a-release-to-rust-eduedu)). Maintainers run them; never push to `rust-edu/edu` or create
-  tags unless asked.
+  tags unless asked. `make test-generator-release` runs both on the working tree; it builds the workspace three
+  times, so `make check` leaves it out. Run it after changing `scripts/verify-generator-release.sh`.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
 - Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current
@@ -121,8 +122,9 @@ written in Rust using only the standard library.
 - **Stable Markdown output.** Update `generator/crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
 - **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
 - **Standalone-ready.** [`generator/AGENTS.md`](generator/AGENTS.md) repeats these rules for the standalone
-  repository; change both together. Relative and `/…` links in `generator/` Markdown must stay inside `generator/`;
-  link to website files with `https://` addresses. `make test-generator-export` checks this.
+  repository; change both together. Relative and `/…` links in `generator/` Markdown must name a file or folder inside
+  `generator/`, in the same case; link to website files with `https://` addresses. A release also sets the install
+  commands of `generator/README.md` to its version. `make test-generator-export` checks both.
 
 ## Build and deploy
 

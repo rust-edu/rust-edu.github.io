@@ -67,6 +67,9 @@ To install `edu` or use its library from another project, see the [generator REA
 The generator is moving to its own repository, [rust-edu/edu](https://github.com/rust-edu/edu)
 ([issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17)). Until `generator.rev` names a release of
 that repository, the website builds with the releases tagged here, and generator changes are made in `generator/`.
+The generator README's install commands already name rust-edu/edu, which has no release yet; until it has, install
+a release tagged here, such as
+`cargo install --git https://github.com/rust-edu/rust-edu.github.io --tag generator-v0.1.0 --locked edu-site`.
 
 ## 🔧 Checking and Deploying
 
@@ -125,7 +128,8 @@ image are available locally, website builds work offline.
 1. Merge the generator change into `main`. The `make ci-generator` of its pull request also checks the website with
    it, so a change that tightens a check fixes the content that the check would reject in the same pull request.
 2. Tag the merged commit as the next release, such as `generator-v0.2.0`, with `[workspace.package] version` in
-   `generator/Cargo.toml` already set to that version.
+   `generator/Cargo.toml`, `generator/Cargo.lock` and the install commands of `generator/README.md` already set to
+   that version.
 3. In a new pull request, write the full ID of that commit into `generator.rev`. Its checks and `site-preview` use
    the new release; compare that preview with the one of an earlier pull request.
 4. To roll back, open a pull request that writes the commit of the previous release back into `generator.rev`.
@@ -142,18 +146,23 @@ repository keeps the history before it.
    `.github/` folder with its CI.
 2. Run `make export-generator TAG=generator-v0.1.1 DEST=../edu`. It writes a new Git repository with one commit,
    holding the release's `generator/` and its `rust-toolchain.toml`, tagged `v0.1.1`. The commit and the tag name the
-   source tag and commit. The export refuses a tag that is not annotated or not on `main`, or whose manifests or
-   lockfile name another version, and a release whose Markdown links would lead out of the new repository. It
-   checks each exported file against the release.
+   source tag and commit. The export refuses a tag that is not annotated or not on `main`, or whose manifests,
+   lockfile or README install commands name another version, and a release whose Markdown links would lead out of
+   the new repository or name its files in another case. It checks each exported file against the release.
 3. Run `make verify-generator-release URL=file:///path/to/edu TAG=v0.1.1` with the `file://` address that the export
    prints. From an empty Cargo home and a clone of the tag, it runs the release's `make check`, installs `edu` with
    `cargo install --locked`, checks and builds the release's fixture site with it, and builds and runs a Cargo project
    that depends on `edu-markdown` and `edu-site` at the tag.
-4. Push `main` and the tag to the empty `rust-edu/edu` repository, then run the same check with
-   `URL=https://github.com/rust-edu/edu`. There, require the `check` status of its CI on `main`.
+4. Soon after the release is merged, since the generator README's install commands name `rust-edu/edu`, push
+   `main` and the tag to the empty `rust-edu/edu` repository, then run the same check with
+   `URL=https://github.com/rust-edu/edu`. There, require the `check` status of its CI on `main`. Then remove the
+   interim install command from the generator section above.
 
 `make test-generator-export` exports a release made from the working tree in temporary repositories, so a change to
 `generator/` that would break the standalone repository, such as a relative link out of it, fails `make check`.
+`make test-generator-release` then runs step 3 on that export, from a `file://` URL. It builds the workspace three
+times with the Rust of `rust-toolchain.toml`, so `make check` leaves it out: run it after a change to
+`scripts/verify-generator-release.sh` and before a release.
 
 ### Preview of a pull request
 The checks of each pull request that runs the site check attach the site with its drafts as `site-preview`; its

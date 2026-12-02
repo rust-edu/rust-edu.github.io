@@ -64,6 +64,24 @@ for file in .dockerignore .gitattributes .github/workflows/ci.yml .gitignore AGE
 done
 git cat-file -e "$commit:rust-toolchain.toml" 2> /dev/null || fail "$tag lacks rust-toolchain.toml"
 
+# The README's install commands name the release: each `v1.2.3`, `edu 1.2.3` and `version 1.2.3` in it.
+stale=$(git cat-file blob "$commit:generator/README.md" | LC_ALL=C awk -v version="$version" '
+{
+    line = $0; done = 0
+    while (match(line, /(v|edu |version )[0-9]+\.[0-9]+\.[0-9]+/)) {
+        named = substr(line, RSTART, RLENGTH)
+        number = named; sub(/^(v|edu |version )/, "", number)
+        if (number != version)
+            printf "generator/README.md:%d:%d: error: `%s` names another release than %s\n", NR, done + RSTART, named, version
+        done += RSTART + RLENGTH - 1
+        line = substr(line, RSTART + RLENGTH)
+    }
+}')
+if [ -n "$stale" ]; then
+    printf '%s\n' "$stale" >&2
+    fail "generator/README.md of $tag names another release; update its install commands to $version before tagging"
+fi
+
 if [ -e "$dest" ] || [ -L "$dest" ]; then
     [ -d "$dest" ] && [ ! -L "$dest" ] && [ -z "$(ls -A "$dest")" ] \
         || fail "$dest exists and is not an empty directory; the export starts a new repository"
@@ -76,71 +94,164 @@ trap 'rm -rf "$work"' EXIT
 work=$(cd "$work" && pwd -P)
 stage=$work/edu
 
+# The commit and the tag of the export depend only on the release and on who exports it: the name and
+# email that Git gives here, and the date of the release commit. No other Git setting of this computer
+# applies in the stage, such as signing, hooks, templates or line endings, which would change the
+# files or the IDs from one export to the next.
+author=$(git var GIT_AUTHOR_IDENT) && committer=$(git var GIT_COMMITTER_IDENT) \
+    || fail 'Git does not know who makes the export; set user.name and user.email'
+author_email=${author#*<}
+author_email=${author_email%%>*}
+committer_email=${committer#*<}
+committer_email=${committer_email%%>*}
+date=$(git log --no-show-signature -1 --format=%cI "$commit")
+stage_git() {
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        GIT_AUTHOR_NAME=${author%% <*} GIT_AUTHOR_EMAIL=$author_email GIT_AUTHOR_DATE=$date \
+        GIT_COMMITTER_NAME=${committer%% <*} GIT_COMMITTER_EMAIL=$committer_email GIT_COMMITTER_DATE=$date \
+        git -C "$stage" -c core.attributesFile=/dev/null "$@"
+}
+
 # The files exactly as committed: no line-ending conversion here or in the new repository. GitHub
 # reads SHA-1 repositories only.
-git -c core.autocrlf=false -c core.eol=lf archive --format=tar -o "$work/release.tar" "$commit:generator"
-git init -q -b main --object-format=sha1 --template= "$stage"
+git -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null archive --format=tar -o "$work/release.tar" "$commit:generator"
+mkdir "$stage"
+stage_git init -q -b main --object-format=sha1 --template=
 tar -xf "$work/release.tar" -C "$stage"
 git cat-file blob "$commit:rust-toolchain.toml" > "$stage/rust-toolchain.toml"
 sh scripts/check-generator-lock.sh --pinned "$stage/Cargo.lock" > /dev/null || fail "$tag has an invalid generator/Cargo.lock"
 
 # Links of the Markdown files, outside code, other than http://, https://, mailto: and # links, must
-# name a file or folder of the export; GitHub resolves a leading / from the root of the repository.
-# The fixture sites of the tests hold pages whose links are the site's own, so they are left out.
+# name a file or folder of the export as GitHub resolves them: by its exact name, which is case
+# sensitive, once %XX escapes are decoded, and from the root of the repository for a leading /.
+# Inline links and images, with or without a title, count, and so do reference definitions such as
+# `[name]: path`. The paths come from the release, not from the disk, which may ignore case. The
+# fixture sites of the tests hold pages whose links are the site's own, so they are left out.
+git ls-tree -r -t -z --name-only "$commit:generator" | tr '\0' '\n' > "$work/paths"
+echo rust-toolchain.toml >> "$work/paths"
+git ls-tree -r -z --name-only "$commit:generator" | tr '\0' '\n' \
+    | awk '/\.md$/ && !/^crates\/.*\/tests\//' > "$work/docs"
 links_awk='
 function blanks(n,  s) { s = ""; while (n-- > 0) s = s " "; return s }
-/^ *(```|~~~)/ { fence = !fence; next }
-fence { next }
-{
-    line = $0; text = ""
-    while (match(line, /`+/)) {
-        ticks = RLENGTH
-        rest = substr(line, RSTART + ticks)
-        end = index(rest, substr(line, RSTART, ticks))
-        if (end == 0) break
-        text = text substr(line, 1, RSTART - 1) blanks(ticks + end - 1 + ticks)
-        line = substr(rest, end + ticks)
+function hex(s,  a, b) {
+    if (length(s) != 2) return -1
+    a = index("0123456789abcdef", tolower(substr(s, 1, 1))) - 1
+    b = index("0123456789abcdef", tolower(substr(s, 2, 1))) - 1
+    return (a < 0 || b < 0) ? -1 : a * 16 + b
+}
+# The bytes that a link names once its %XX escapes are decoded, as GitHub does.
+function decode(s,  out, i, c, h) {
+    out = ""
+    for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "%" && (h = hex(substr(s, i + 1, 2))) > 0) { out = out sprintf("%c", h); i += 2 }
+        else out = out c
     }
-    line = text line; done = 0
-    while (match(line, /\]\([^) ]+\)/)) {
-        target = substr(line, RSTART + 2, RLENGTH - 3)
-        if (target !~ /^(https?:\/\/|mailto:|#)/) print FNR ":" (done + RSTART + 2) ":" target
-        done += RSTART + RLENGTH - 1
-        line = substr(line, RSTART + RLENGTH)
+    return out
+}
+# The path in the export that target, a link of doc, names, or "//" when it leads out of the export.
+function resolve(target,  path, n, part, i, k) {
+    sub(/[?#].*/, "", target)
+    path = decode(target)
+    if (path ~ /^\/\//) return "//"
+    if (path ~ /^\//) path = substr(path, 2)
+    else { k = doc; sub(/[^\/]*$/, "", k); path = k path }
+    n = split(path, part, "/"); k = 0
+    for (i = 1; i <= n; i++) {
+        if (part[i] == "" || part[i] == ".") continue
+        if (part[i] == "..") { if (k == 0) return "//"; k--; continue }
+        part[++k] = part[i]
     }
-}'
-find "$stage" -name '*.md' ! -path "$stage/.git/*" ! -path "$stage/crates/*/tests/*" | LC_ALL=C sort > "$work/docs"
-broken=0
-while IFS= read -r doc; do
-    awk "$links_awk" "$doc" > "$work/links"
-    while IFS=: read -r line col target; do
-        clean=${target%%#*}
-        case $clean in
-            //* | '') path= ;;
-            /*) path=$stage$clean ;;
-            *) path=$(dirname "$doc")/$clean ;;
-        esac
-        if [ -d "$path" ]; then
-            real=$(cd "$path" && pwd -P)
-        elif [ -e "$path" ]; then
-            real=$(cd "$(dirname "$path")" && pwd -P)/$(basename "$path")
-        else
-            real=
-        fi
-        case "$real/" in
-            "$stage"/*) ;;
-            *)
-                # The path of the file in this repository, which a pull request annotates.
-                printf 'generator/%s:%s:%s: error: `%s` is not a file of the standalone repository; link elsewhere with an https:// address\n' \
-                    "${doc#"$stage"/}" "$line" "$col" "$target" >&2
-                broken=1
-                ;;
-        esac
-    done < "$work/links"
-done < "$work/docs"
-[ "$broken" -eq 0 ] || fail "$tag has links that would break in the standalone repository"
+    path = ""
+    for (i = 1; i <= k; i++) path = path (i > 1 ? "/" : "") part[i]
+    return path
+}
+function check(col, target,  path) {
+    if (target == "" || target ~ /^(https?:\/\/|mailto:|#)/) return
+    path = resolve(target)
+    # The path of the file in this repository, which a pull request annotates.
+    if (path != "" && !(path in exists))
+        printf "generator/%s:%d:%d: error: `%s` is not a file of the standalone repository; name one of its files exactly, or link elsewhere with an https:// address\n", doc, lineno, col, target
+}
+# The destination of a link at column col of s, after spaces: <...>, or the text up to a space or ).
+# Sets dest, its column dest_col, and dest_end, the column where the destination ends.
+function destination(s, col,  end) {
+    while (substr(s, col, 1) == " ") col++
+    if (substr(s, col, 1) == "<") {
+        end = index(substr(s, col + 1), ">")
+        dest_col = col + 1
+        dest = end ? substr(s, col + 1, end - 1) : ""
+        dest_end = end ? col + end : col
+        return
+    }
+    match(substr(s, col), /^[^ )]*/)
+    dest_col = col
+    dest = substr(s, col, RLENGTH)
+    dest_end = col + RLENGTH - 1
+}
+function scan(  raw, line, text, ticks, rest, end, done, marker, fence, next_line, lb, rb, label, status) {
+    fence = ""; next_line = 0; lineno = 0
+    while ((status = (getline raw < doc)) > 0) {
+        lineno++
+        # Fenced code, which only a fence of the same character, at least as long, closes.
+        if (match(raw, /^ *(````*|~~~~*)/)) {
+            marker = substr(raw, RSTART, RLENGTH); sub(/^ */, "", marker)
+            rest = substr(raw, RSTART + RLENGTH)
+            if (fence == "" && !(marker ~ /^`/ && index(rest, "`"))) { fence = marker; next_line = 0; continue }
+            if (fence != "" && substr(marker, 1, 1) == substr(fence, 1, 1) && length(marker) >= length(fence) && rest ~ /^ *$/) {
+                fence = ""
+                continue
+            }
+        }
+        if (fence != "") continue
+        # Code spans, blanked so that the columns stay.
+        line = raw; text = ""
+        while (match(line, /`+/)) {
+            ticks = RLENGTH
+            rest = substr(line, RSTART + ticks)
+            end = index(rest, substr(line, RSTART, ticks))
+            if (end == 0) break
+            text = text substr(line, 1, RSTART - 1) blanks(ticks + end - 1 + ticks)
+            line = substr(rest, end + ticks)
+        }
+        line = text line
+        # The destination of a reference definition whose line ends after its colon.
+        if (next_line) {
+            next_line = 0
+            if (line ~ /[^ ]/) { destination(line, 1); check(dest_col, dest); continue }
+        }
+        # A reference definition, [name]: destination, but not a footnote, [^name]: text.
+        if (match(line, /^ *\[/)) {
+            lb = RLENGTH
+            rb = index(line, "]:")
+            label = substr(line, lb + 1, rb - lb - 1)
+            if (rb > lb + 1 && !index(label, "]") && substr(label, 1, 1) != "^") {
+                destination(line, rb + 2)
+                if (dest == "" && substr(line, rb + 2) ~ /^ *$/) next_line = 1
+                else check(dest_col, dest)
+                continue
+            }
+        }
+        # Inline links and images, [text](destination "title").
+        done = 0
+        while (match(line, /\]\(/)) {
+            destination(line, RSTART + 2)
+            check(done + dest_col, dest)
+            done += dest_end
+            line = substr(line, dest_end + 1)
+        }
+    }
+    if (status < 0) printf "generator/%s:1:1: error: cannot read the file\n", doc
+    close(doc)
+}
+NR == FNR { exists[$0] = 1; next }
+{ doc = $0; scan() }'
+(cd "$stage" && LC_ALL=C awk "$links_awk" "$work/paths" "$work/docs") > "$work/broken"
+if [ -s "$work/broken" ]; then
+    cat "$work/broken" >&2
+    fail "$tag has links that would break in the standalone repository"
+fi
 
-date=$(git log --no-show-signature -1 --format=%cI "$commit")
 cat > "$work/message" << EOF
 Import edu $version from rust-edu.github.io
 
@@ -150,23 +261,20 @@ rust-toolchain.toml beside it. The history of these files before this commit
 stays in that repository:
 $source_url/commits/$commit/generator
 EOF
-# The date of the release commit, and no signature, so that an export of the same release by the
-# same person gives the same commit and tag.
-git -C "$stage" -c core.autocrlf=false -c core.safecrlf=false add --all --force
-GIT_AUTHOR_DATE=$date GIT_COMMITTER_DATE=$date \
-    git -C "$stage" -c commit.gpgsign=false commit -q -F "$work/message"
+stage_git add --all --force
+stage_git commit -q -F "$work/message"
 
 # Each file of the export has the object ID that the release gave it, and no file is missing or extra.
 git -c core.quotePath=false ls-tree -r "$commit:generator" > "$work/expected"
 git -c core.quotePath=false ls-tree "$commit" rust-toolchain.toml >> "$work/expected"
-git -C "$stage" -c core.quotePath=false ls-tree -r HEAD > "$work/exported"
+stage_git -c core.quotePath=false ls-tree -r HEAD > "$work/exported"
 LC_ALL=C sort -o "$work/expected" "$work/expected"
 LC_ALL=C sort -o "$work/exported" "$work/exported"
 diff "$work/expected" "$work/exported" >&2 || fail "the exported files differ from $tag"
 
 printf 'edu %s\n\nExported from %s (%s) of %s.\n' "$version" "$tag" "$commit" "$source_url" > "$work/tag"
-GIT_COMMITTER_DATE=$date git -C "$stage" -c tag.gpgSign=false tag -a "v$version" -F "$work/tag"
-exported=$(git -C "$stage" rev-parse HEAD)
+stage_git tag -a "v$version" -F "$work/tag"
+exported=$(stage_git rev-parse HEAD)
 
 if [ -d "$dest" ]; then rmdir "$dest" || fail "cannot replace the empty directory $dest"; fi
 mv "$stage" "$dest" || fail "cannot move the export to $dest"

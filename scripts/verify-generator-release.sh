@@ -5,6 +5,9 @@
 #   sh scripts/verify-generator-release.sh https://github.com/rust-edu/edu v0.1.1
 #   sh scripts/verify-generator-release.sh "file://$PWD/../edu" v0.1.1     an export before its push
 #
+# The URL is that of a repository laid out as rust-edu/edu is, with the workspace at its root, and the
+# tag a release tag of it such as v0.1.1; a generator-v* tag of rust-edu.github.io is not.
+#
 # It runs the release's own `make check`, installs `edu` with `cargo install --git … --locked`,
 # checks and builds the release's fixture site with it, and builds and runs a separate Cargo project
 # that depends on `edu-markdown` and `edu-site` at the tag. It needs the network only to reach the
@@ -20,9 +23,9 @@ step() { printf '\n== %s\n' "$*"; }
 [ "$#" -eq 2 ] && [ -n "$1" ] || fail 'usage: sh scripts/verify-generator-release.sh URL TAG'
 url=$1
 tag=$2
-# v0.1.1 and generator-v0.1.1 both name version 0.1.1.
-version=${tag##*v}
-printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || fail "$tag does not end in a version such as v0.1.1"
+printf '%s\n' "$tag" | grep -Eqx 'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)' \
+    || fail "$tag is not a release tag of rust-edu/edu such as v0.1.1"
+version=${tag#v}
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/edu-release.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -81,10 +84,16 @@ EOF
 output=$(cargo run -q --manifest-path consumer/Cargo.toml -- "$work/site")
 echo "$output"
 [ "$output" = '<p>Hello, <strong>Rust</strong>!</p>' ] || fail 'the consumer printed something else'
+# Cargo records the URL in a normal form of its own, without `..` for one, so the source of each
+# crate is checked by its tag and commit: git+URL?tag=TAG#COMMIT.
 for crate in edu-markdown edu-site; do
-    awk -v name="$crate" -v source="git+$url?tag=$tag#$commit" '
+    awk -v name="$crate" -v suffix="?tag=$tag#$commit" '
         $0 == "name = \"" name "\"" { found = 1; next }
-        found && /^source = / { seen = 1; ok = ($0 == "source = \"" source "\""); found = 0 }
+        found && /^source = / {
+            seen = 1; found = 0
+            source = $0; sub(/^source = "/, "", source); sub(/"$/, "", source)
+            ok = source ~ /^git\+/ && substr(source, length(source) - length(suffix) + 1) == suffix
+        }
         END { exit !(seen && ok) }
     ' consumer/Cargo.lock || fail "consumer/Cargo.lock does not record $crate at $tag ($commit)"
 done

@@ -3,7 +3,15 @@
 # working tree's generator/: what it exports, and the releases and destinations that it refuses.
 # The export of the working tree has to pass, so a link in generator/ that would break in the
 # standalone repository fails here, at its file and line.
+#
+#   sh tests/check-generator-export.sh             the export, in seconds
+#   sh tests/check-generator-export.sh --release   and then scripts/verify-generator-release.sh on it,
+#                                                  which builds the workspace three times
 set -eu
+case "$#:${1-}" in
+    0: | 1:--release) ;;
+    *) echo 'usage: sh tests/check-generator-export.sh [--release]' >&2; exit 1 ;;
+esac
 # Work in the fixture repositories below even when a Git hook runs this test.
 unset $(git rev-parse --local-env-vars)
 repo=$(pwd -P)
@@ -24,11 +32,19 @@ reject() {
     fi
     grep -Fq -- "$diagnostic" "$work/error" || { cat "$work/error" >&2; fail "missing $diagnostic"; }
 }
-# Set the workspace version in the manifest and, unless told otherwise, in the lockfile: the one
-# quoted `version` of each, as the lockfile's own format version has no quotes.
+# Set the workspace version in the manifest and, unless told otherwise, in the lockfile and in the
+# README's install commands: the one quoted `version` of the manifest and the lockfile, as the
+# lockfile's own format version has no quotes.
 set_version() {
     sed -i.bak "s/^version = \"[^\"]*\"$/version = \"$1\"/" generator/Cargo.toml
-    [ "${2-}" = manifest-only ] || sed -i.bak "s/^version = \"[^\"]*\"$/version = \"$1\"/" generator/Cargo.lock
+    if [ "${2-}" != manifest-only ]; then
+        sed -i.bak "s/^version = \"[^\"]*\"$/version = \"$1\"/" generator/Cargo.lock
+        if [ "${2-}" != keep-readme ]; then
+            old=$(printf '%s\n' "$readme" | sed 's/\./\\./g')
+            sed -i.bak -e "s/v$old/v$1/g" -e "s/edu $old/edu $1/g" -e "s/version $old/version $1/g" generator/README.md
+            readme=$1
+        fi
+    fi
     rm -f generator/*.bak
     current=$1
 }
@@ -41,9 +57,30 @@ release() {
 
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' generator/Cargo.toml | head -n 1)
 current=$version
+readme=$version
+
+# A stand-in for gpg, which signs anything and finds each signature good. Each commit of the fixture
+# is signed, as GitHub signs the merge commits that it makes on main.
+cat > "$work/gpg" << 'EOF'
+#!/bin/sh
+for arg; do
+    if [ "$arg" = --verify ]; then
+        cat > /dev/null
+        echo '[GNUPG:] GOODSIG 0123456789ABCDEF Maintainer'
+        echo 'gpg: Good signature from "Maintainer"' >&2
+        exit 0
+    fi
+done
+cat > /dev/null
+printf '%s\n' '-----BEGIN PGP SIGNATURE-----' '' 'c2lnbmF0dXJl' '-----END PGP SIGNATURE-----'
+printf '\n[GNUPG:] SIG_CREATED D 1 8 00 0 0123456789ABCDEF\n' >&2
+EOF
+chmod +x "$work/gpg"
 
 git init -q -b main "$work/site"
 cd "$work/site"
+git config gpg.program "$work/gpg"
+git config commit.gpgSign true
 mkdir scripts
 cp "$repo/scripts/export-generator.sh" "$repo/scripts/check-generator-lock.sh" scripts/
 cp "$repo/rust-toolchain.toml" "$repo/.gitattributes" .
@@ -79,19 +116,39 @@ sh "$work/crlf/scripts/check-lock.sh" "$work/crlf/Cargo.lock" > /dev/null \
 cmp -s "$work/crlf/crates/markdown/tests/golden/home.html" "$work/edu/crates/markdown/tests/golden/home.html" \
     || fail '.gitattributes did not keep LF line endings in golden HTML'
 
+# The verification of a release takes a tag of the standalone repository, not one of this one.
+if sh "$repo/scripts/verify-generator-release.sh" "file://$work/edu" "generator-v$version" > /dev/null 2> "$work/error"; then
+    fail 'the verification accepted a generator-v tag'
+fi
+grep -Fq 'is not a release tag of rust-edu/edu' "$work/error" || { cat "$work/error" >&2; fail 'missing generator-v tag rejection'; }
+
 # The same release, exported again by the same person, gives the same commit and tag, even when
-# this clone leaves non-ASCII paths unquoted and the user's Git config asks to sign commits and tags.
+# this clone leaves non-ASCII paths unquoted, and the user's Git config shows signatures in logs,
+# signs commits and tags, runs hooks that change a commit message, and has attributes that would
+# change the files.
 cd "$work/site"
 git config core.quotePath false
-cat > "$work/gitconfig" << 'EOF'
+mkdir "$work/hooks"
+printf '#!/bin/sh\necho "Changed by a hook" >> "$1"\n' > "$work/hooks/prepare-commit-msg"
+cp "$work/hooks/prepare-commit-msg" "$work/hooks/commit-msg"
+chmod +x "$work/hooks/prepare-commit-msg" "$work/hooks/commit-msg"
+mkdir -p "$work/xdg/git"
+echo '*.md working-tree-encoding=UTF-16' > "$work/xdg/git/attributes"
+cat > "$work/gitconfig" << EOF
+[core]
+	hooksPath = $work/hooks
+[log]
+	showSignature = true
 [commit]
-	gpgsign = true
+	gpgSign = true
 [tag]
 	gpgSign = true
 [gpg]
-	program = false
+	program = $work/gpg
 EOF
-GIT_CONFIG_GLOBAL="$work/gitconfig" sh scripts/export-generator.sh "generator-v$version" "$work/edu-again" > /dev/null
+GIT_CONFIG_GLOBAL="$work/gitconfig" XDG_CONFIG_HOME="$work/xdg" \
+    sh scripts/export-generator.sh "generator-v$version" "$work/edu-again" > /dev/null \
+    || fail "the export failed under the user's Git config"
 [ "$(git -C "$work/edu-again" rev-parse HEAD "v$version")" = "$(git -C "$work/edu" rev-parse HEAD "v$version")" ] \
     || fail 'a second export of the release differs'
 
@@ -128,8 +185,15 @@ release 'Release without .gitattributes'
 reject 'lacks generator/.gitattributes' generator-v0.0.5 "$work/x"
 git checkout -q "$released" -- generator/.gitattributes
 
-# A link out of generator/, relative or from /, breaks in the standalone repository; one in code,
-# or to a file of the export, does not.
+set_version 0.0.6 keep-readme
+release 'Release whose README installs the release before it'
+reject 'names another release; update its install commands to 0.0.6' generator-v0.0.6 "$work/x"
+grep -Fq -- ': error: `v0.0.5` names another release than 0.0.6' "$work/error" \
+    || { cat "$work/error" >&2; fail 'missing README version rejection'; }
+
+# A link out of generator/, relative or from /, breaks in the standalone repository, and so does one
+# whose name differs in case from the file's. A link in code, or to a file of the export, does not,
+# nor does a name with %XX escapes. Titles, images and reference definitions count; footnotes do not.
 lines=$(wc -l < generator/docs/generator.md)
 cat >> generator/docs/generator.md << 'EOF'
 See the [website](../../README.md#check-locally), the [editing guide](/docs/editing.md),
@@ -140,6 +204,27 @@ and `[code](../../x.md)` or `[/docs/editing.md](/docs/editing.md)`.
 [a fence](../../y.md)
 [another](/docs/editing.md)
 ```
+
+~~~text
+```
+[a tilde fence](../../z.md)
+~~~
+
+````markdown
+```
+[a longer fence](../../w.md)
+```
+````
+
+A [titled link](../../titled.md "Title"), an ![image](<../../an image.png>), a [link](Generator.md) whose
+case differs, an [escaped name](design/Plan-0002%E2%80%94Own-Markdown-Site-Generator.md), a
+[folder](../crates/markdown/) and [this file](generator.md#the-generator).
+
+[reference]: ../../reference.md "Title"
+[split]:
+  ../../split.md
+[^note]: A footnote, with [a link](../SECURITY.md).
+[kept]: ../README.md
 EOF
 set_version 0.0.3
 release 'Release with a link out of the workspace'
@@ -149,7 +234,24 @@ grep -Fq -- "generator/docs/generator.md:$((lines + 1)):71: error: \`/docs/editi
     || { cat "$work/error" >&2; fail 'missing /docs/editing.md rejection'; }
 grep -Fq -- "generator/docs/generator.md:$((lines + 2)):11: error: \`//example.org/x\` is not a file of the standalone repository" "$work/error" \
     || { cat "$work/error" >&2; fail 'missing //example.org/x rejection'; }
-[ "$(grep -c ': error: `' "$work/error")" = 3 ] || { cat "$work/error" >&2; fail 'expected exactly three broken links'; }
+grep -Fq -- "generator/docs/generator.md:$((lines + 21)):17: error: \`../../titled.md\` is not a file of the standalone repository" "$work/error" \
+    || { cat "$work/error" >&2; fail 'missing titled link rejection'; }
+grep -Fq -- "generator/docs/generator.md:$((lines + 27)):3: error: \`../../split.md\` is not a file of the standalone repository" "$work/error" \
+    || { cat "$work/error" >&2; fail 'missing split reference definition rejection'; }
+sed -n 's/^generator\/docs\/generator\.md:[0-9]*:[0-9]*: error: `\(.*\)` is not a file of the standalone repository.*/\1/p' "$work/error" \
+    | LC_ALL=C sort > "$work/reported"
+LC_ALL=C sort > "$work/broken" << 'EOF'
+../../README.md#check-locally
+/docs/editing.md
+//example.org/x
+../../titled.md
+../../an image.png
+Generator.md
+../../reference.md
+../../split.md
+EOF
+[ "$(grep -c ': error: `' "$work/error")" = 8 ] && cmp -s "$work/reported" "$work/broken" \
+    || { cat "$work/error" >&2; diff "$work/broken" "$work/reported" >&2 || :; fail 'expected exactly the eight broken links'; }
 [ ! -e "$work/x" ] || fail 'a refused export left files behind'
 git checkout -q "$released" -- generator/docs/generator.md
 
@@ -162,5 +264,12 @@ reject 'is not on origin/main or upstream/main' generator-v0.0.4 "$work/y"
 git update-ref refs/remotes/upstream/main HEAD
 sh scripts/export-generator.sh generator-v0.0.4 "$work/from-upstream" > /dev/null \
     || fail 'a release on upstream/main was refused'
+
+# The first export, installed and used as a user would, from a file:// URL with `..` in it, which
+# Cargo records in Cargo.lock without the `..`.
+if [ "$#" -eq 1 ]; then
+    sh "$repo/scripts/verify-generator-release.sh" "file://$work/site/../edu" "v$version" \
+        || fail 'the export of the working tree failed its verification as a release'
+fi
 
 echo 'generator export test: all cases passed'
