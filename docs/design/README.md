@@ -19,7 +19,7 @@ A plan sets a goal and the steps to it. Its status is the one written at the top
 | [0003 — Visual Refresh and Page Speed](Plan-0003—Visual-Refresh-and-Page-Speed.md) | A simpler look and lighter pages, in the stylesheet, the layouts and the images | proposed | the site |
 | [0004 — Minifier Crate](../../generator/docs/design/Plan-0004—Minifier-Crate.md) | A fifth crate that publishes the stylesheet without its comments and indentation | proposed | the generator |
 | [0005 — Generator Workspace Separation](Plan-0005—Generator-Workspace-Separation.md) | A reusable generator workspace in this repository, a pinned release for the website, and separate CI checks | website builds and the deploy use the release pin; PR checks follow the changed files | the generator and site |
-| [0007 — Images for News Posts](Plan-0007—Post-Images.md) | Photos beside each post, left out of the live site while the post is a draft, and a Rust command that resizes them in their original format | revised after review | the site and generator |
+| [0007 — Images for News Posts](Plan-0007—Post-Images.md) | Per-post images, draft visibility, and proportional resizing of wide JPEGs and PNGs during `edu build` | proposed after review in #41 and #42 | the site and generator |
 
 ## Research
 
@@ -37,5 +37,5 @@ A research note collects the facts that a plan stands on.
 ## Where these notes go
 
 The [generator guide](../../generator/docs/generator.md), plans 0002 and 0004, and their research live in
-`generator/docs/`. Plans 0003 and 0005 stay here with the website. Plan 0005 tracks the remaining CI changes for
+`generator/docs/`. Plans 0003, 0005 and 0007 stay here with the website. Plan 0005 tracks the remaining CI changes for
 [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
