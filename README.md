@@ -136,7 +136,8 @@ links start at the top of a site, so serve the unpacked folder at the root of an
 into `preview/`.
 
 ### Deploy
-`.github/workflows/deploy.yml` runs on each push to `main`: it checks and builds the site in Docker with the pinned
+`.github/workflows/deploy.yml` runs when a push to `main` changes a website input, the generator pin or build tooling.
+Pushes confined to the working generator, contributor docs or the listed PR configuration files skip publication. The workflow checks and builds the site in Docker with the pinned
 generator and publishes it with GitHub's own Pages actions, at the address that Pages gives the site, which the build
 takes as `--base-url`. It needs *Settings → Pages → Source* set to *GitHub Actions*; a fork with that setting gets the
 site at its own Pages address. *Actions → Deploy to GitHub Pages → Run workflow* runs it again by hand. Locally, `make site` writes the
@@ -161,8 +162,7 @@ finished branch to your fork. You can also use GitHub's editor to create a branc
 Commit the change, run `make check` locally, then push the branch and open a pull request targeting `main`.
 Use the [pull request template](.github/pull_request_template.md). If another change lands first, choose
 **Update branch** on the PR or merge the latest upstream `main` into your branch and push it. Once the work is
-complete and the required `generator` check passes on the up-to-date branch, merge the PR into `main`. That merge
-triggers the site deployment.
+complete and the required `generator` check passes on the up-to-date branch, merge the PR into `main`. Pages deploys when the merge changes the website or its build.
 
 ### Build safeguards
 
