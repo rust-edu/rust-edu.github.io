@@ -1,0 +1,84 @@
+name: Issue 44 cold runtime trial
+
+on:
+  push:
+    branches: [bench/issue-44-runtime]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare and test ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: sh tests/static-runtime/trial.sh prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.arch }}-metadata
+          path: ${{ runner.temp }}/transfer/metadata/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.arch }}-layer0
+          path: ${{ runner.temp }}/transfer/layer0/blob
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.arch }}-layer1
+          path: ${{ runner.temp }}/transfer/layer1/blob
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  cold:
+    needs: prepare
+    name: Cold ${{ matrix.method }} ${{ matrix.arch }} ${{ matrix.sample }}
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        arch: [amd64, arm64]
+        method: [source, prebuilt]
+        sample: [1, 2, 3]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Time the image pull and the production live target
+        env:
+          ARCH: ${{ matrix.arch }}
+          SAMPLE: ${{ matrix.sample }}
+          METHOD: ${{ matrix.method }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh tests/static-runtime/trial.sh "$METHOD"
