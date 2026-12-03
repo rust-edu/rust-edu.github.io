@@ -166,11 +166,13 @@ trap 'exit 1' HUP INT TERM
 
 # A fresh index contains the object IDs from the release, even if a different release's entire
 # cache was restored here. The checkout's index, sparse patterns and file monitor stay separate.
+# The root .gitattributes is outside generator/, so the release is extracted as committed: Git
+# reads no personal or system attributes file, which could ask for CRLF or another encoding.
 git_dir=$(git rev-parse --absolute-git-dir)
 cache_git() {
-    GIT_INDEX_FILE="$stage/index" git --git-dir="$git_dir" -c core.hooksPath=/dev/null \
+    GIT_INDEX_FILE="$stage/index" GIT_ATTR_NOSYSTEM=1 git --git-dir="$git_dir" -c core.hooksPath=/dev/null \
         -c core.sparseCheckout=false -c core.fsmonitor=false -c core.splitIndex=false \
-        -c core.autocrlf=false -c core.eol=lf "$@"
+        -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null "$@"
 }
 cache_git --work-tree="$stage" read-tree "$rev:generator" || fail "cannot read generator/ at $rev"
 unchanged() {
