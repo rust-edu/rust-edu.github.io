@@ -177,7 +177,9 @@ complete and the required `generator` check passes on the up-to-date branch, mer
   `RUST_COOLDOWN_BASE` to the PR base commit. The check uses Ruby and only contacts a registry when its pin changes.
   If a pin is too recent, rerun the check after the UTC time it prints.
 - `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
-  Windows does by default. The scripts, the guards and the builds read the files byte by byte.
+  Windows does by default. The scripts, the guards and the builds read the files byte by byte. A pinned release's
+  `generator/` is outside its reach, so `scripts/resolve-generator.sh` extracts it as committed, ignoring personal and
+  system attribute files.
 - CI checks the Rust cooldown on every pull request, then runs the checks its changed files call for. `scripts/classify-changes.sh` sorts each
   path, counting both sides of a rename and the removed files: the website's inputs, `generator.rev` and the docs
   run `make ci-site` and `make preview`; `generator/` runs `make ci-generator`; the shared tooling (`Makefile`,

@@ -186,6 +186,18 @@ resolve --check-merged
 resolve --check 2> "$work/note"
 [ ! -s "$work/note" ] || { cat "$work/note" >&2; fail "the guard noted a release that is on main"; }
 [ "$(cat "$(resolve)/marker")" = release ] || fail "full clone selected the wrong workspace"
+# The root .gitattributes is outside generator/, and a release has none of its own. A personal
+# attributes file, read from ~/.config/git/attributes by default, may ask for CRLF line endings,
+# but the resolver still extracts every file of the release byte for byte.
+mkdir -p "$work/xdg/git"
+printf '* text eol=crlf\n' > "$work/xdg/git/attributes"
+rm -rf "$(resolve)"
+workspace=$(XDG_CONFIG_HOME="$work/xdg" resolve) || fail "a personal attributes file broke the pinned workspace"
+git -c core.quotePath=false ls-tree -r --name-only "$release:generator" > "$work/release-files"
+while IFS= read -r file; do
+    git cat-file blob "$release:generator/$file" | cmp -s - "$workspace/$file" \
+        || fail "a personal attributes file changed generator/$file in the pinned workspace"
+done < "$work/release-files"
 
 # A pull request's own commit is an ancestor of HEAD, but a squash or rebase merge leaves it out
 # of main. Neither it nor an unmerged side branch may be pinned.
