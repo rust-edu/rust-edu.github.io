@@ -6,6 +6,36 @@ standard library and share a version in [Cargo.toml](Cargo.toml).
 
 ## Install and build a site
 
+### Download the Linux CLI or container
+
+The GitHub Release for each generator tag includes static Linux binaries for x86-64 (`amd64`) and ARM64
+(`arm64`). To download and verify the x86-64 binary in an empty directory, run the following on Linux.
+Set `arch=arm64` for ARM64. [Release downloads](https://github.com/rust-edu/rust-edu.github.io/releases/tag/generator-v0.1.1)
+
+```sh
+version=0.1.1
+arch=amd64
+base=https://github.com/rust-edu/rust-edu.github.io/releases/download/generator-v$version
+archive=edu-$version-linux-$arch.tar.gz
+curl -fLO "$base/$archive"
+curl -fLO "$base/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf "$archive"
+sha256sum --check edu.sha256
+./edu --version
+```
+
+Docker selects the appropriate Linux image on x86-64 and ARM64, including Apple Silicon. The release
+provides the full image reference by digest, which works with an empty Docker login configuration.
+
+```sh
+curl -fLo image-digest.txt "$base/image-digest.txt"
+docker pull "$(cat image-digest.txt)"
+docker run --rm "$(cat image-digest.txt)" edu --version
+```
+
+### Install with Cargo
+
 With Rust 1.99 or later, install version 0.1.1 from the tagged Git repository. The Cargo package is
 `edu-site` and the installed command is `edu`.
 
