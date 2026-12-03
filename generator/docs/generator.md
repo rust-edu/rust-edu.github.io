@@ -85,8 +85,9 @@ them.
 These hold for every change to `crates/`, whoever writes it.
 
 - **Standard library only.** Do not add a crate. `Cargo.lock` lists only the four crates of this workspace
-  (`edition = "2024"`, `rust-version = "1.99"`). `make check` fails, on a laptop and in CI, when it lists a crate
-  from a registry or git, or any crate but these four, and it lints and tests with `--locked --offline`.
+  (`edition = "2024"`, `rust-version = "1.99"`). `make guards` fails, on a laptop and in CI, when it lists a crate
+  from a registry or git, or any crate but these four, and the Docker build compiles and tests with
+  `--network=none --locked --offline` inside an image pinned by digest.
 - **No `unsafe`.** The workspace forbids it (`unsafe_code = "forbid"`).
 - **No panics on input.** Return an error instead of calling `unwrap`, `expect` or `panic!`; only tests may call
   them. A seeded random-input test in each parser crate checks 5,000 damaged inputs per run.
@@ -101,6 +102,6 @@ These hold for every change to `crates/`, whoever writes it.
 - **Tests with each change.** Each crate has a `tests/` folder, and `crates/site/tests/sites/` holds small example
   sites.
 
-Run `make check` in the workspace before a change is done, or from the root of rust-edu.github.io for a change
-made in its `generator/` folder; the [README](../README.md#run-the-checks) lists the commands that it runs. When a
-check or a test fails, fix the cause; do not weaken the check to make it pass.
+Run `make check` from the website root before a change is done; the
+[README](https://github.com/rust-edu/rust-edu.github.io/blob/main/README.md#check-locally) lists it with the other
+commands. When a check or a test fails, fix the cause; do not weaken the check to make it pass.
