@@ -1,4 +1,4 @@
-# Build and run with the generator context selected by generator.rev.
+# The named context supplies either the website pin or the tagged release workspace.
 # Without that context, COPY fails on the empty stage.
 FROM scratch AS generator
 

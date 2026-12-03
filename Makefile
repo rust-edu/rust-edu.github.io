@@ -5,6 +5,7 @@
 
 .PHONY: guard-rust-cooldown test-rust-cooldown
 .PHONY: static-runtime-images check-static-website test-static-runtime
+.PHONY: test-release-tag release-artifacts
 
 MANIFEST := generator/Cargo.toml
 # Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
@@ -24,19 +25,33 @@ CANDIDATE_CONTEXT = --build-context generator=generator
 
 STATIC_RUNTIME ?= edu-static-runtime:local
 STATIC_SERVE ?= edu-static-serve:local
+STATIC_WORKSPACE ?= $$(sh scripts/resolve-generator.sh)
+RELEASE_LABELS = $(if $(RELEASE_COMMIT),--label "org.opencontainers.image.revision=$(RELEASE_COMMIT)" \
+    --label "org.opencontainers.image.version=$(patsubst generator-v%,%,$(RELEASE_TAG))" \
+    --label "org.opencontainers.image.source=$(RELEASE_SOURCE)")
 
-check: guards check-site check-generator test-generator-pin test-ci-routing test-rust-cooldown ## Check both the pinned website and working generator
+check: guards check-site check-generator test-generator-pin test-ci-routing test-rust-cooldown test-release-tag ## Check both the pinned website and working generator
 
-static-runtime-images: ## Build the issue 44 check and serve prototypes for the selected Docker platform
-	@$(RESOLVE_PIN) && docker build $(PINNED_CONTEXT) -f tests/static-runtime/Dockerfile --target runtime -t "$(STATIC_RUNTIME)" . \
+static-runtime-images: ## Build the check and serve images for the selected Docker platform
+	@workspace="$(STATIC_WORKSPACE)" && docker build $(PINNED_CONTEXT) -f tests/static-runtime/Dockerfile --target runtime $(RELEASE_LABELS) -t "$(STATIC_RUNTIME)" . \
 	    && docker build $(PINNED_CONTEXT) -f tests/static-runtime/Dockerfile --target serve -t "$(STATIC_SERVE)" .
 
-check-static-website: ## Exercise the production check and live stages with the prebuilt prototype
+check-static-website: ## Exercise the production check and live stages with the prebuilt runtime
 	docker build --build-context "edu=docker-image://$(STATIC_RUNTIME)" --target live --output type=cacheonly .
 
 test-static-runtime: static-runtime-images ## Check the static images against the website and a fixture
 	$(MAKE) check-static-website
-	@$(RESOLVE_PIN) && sh tests/static-runtime/check.sh "$$workspace" "$(STATIC_RUNTIME)" "$(STATIC_SERVE)"
+	@workspace="$(STATIC_WORKSPACE)" && sh tests/static-runtime/check.sh "$$workspace" "$(STATIC_RUNTIME)" "$(STATIC_SERVE)"
+
+test-release-tag: ## Exercise release selection against local Git history
+	sh tests/check-release-tag.sh
+
+release-artifacts: guard-live guard-rust ## Check the tagged workspace and package the tested Linux image and CLI
+	@test -n "$(RELEASE_TAG)" && test -n "$(RELEASE_COMMIT)" && test -n "$(RELEASE_SOURCE)" && test -n "$(RELEASE_DIR)"
+	@workspace="$(STATIC_WORKSPACE)" && sh scripts/check-generator-lock.sh "$$workspace/Cargo.lock" \
+	    && docker build $(PINNED_CONTEXT) --target generator-check --output type=cacheonly .
+	$(MAKE) test-static-runtime
+	sh scripts/package-generator.sh "$(RELEASE_TAG)" "$(STATIC_RUNTIME)" "$(RELEASE_DIR)"
 
 check-site: ## Check the website and its fork feed URLs with the pinned generator
 	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
@@ -108,7 +123,7 @@ ci: test-ci-routing ci-site ci-generator ## Run every check of CI: the routing t
 ci-site: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## CI's site check: the guards and pin tests, then the website with the pinned generator in Docker
 	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
 
-ci-generator: guards test-generator-pin ## CI's generator check: the working generator's format, lints and tests after the website check, in Docker
+ci-generator: guards test-generator-pin test-release-tag ## CI's generator check: the working generator's format, lints and tests after the website check, in Docker
 	docker build --target generator-check $(CANDIDATE_CONTEXT) --output type=cacheonly .
 
 preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request

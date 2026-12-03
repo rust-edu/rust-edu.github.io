@@ -123,12 +123,19 @@ image are available locally, website builds work offline.
    it, so a change that tightens a check fixes the content that the check would reject in the same pull request.
 2. Tag the merged commit as the next release, such as `generator-v0.2.0`, with `[workspace.package] version` in
    `generator/Cargo.toml`, `generator/Cargo.lock` and the install commands of `generator/README.md` already set to
-   that version.
+   that version. Push the tag and wait for **Release the generator**. It checks the tagged workspace offline on
+   x86-64 and ARM64 Linux, publishes the container to GHCR and attaches the two CLI archives, `SHA256SUMS` and
+   `image-digest.txt` to the GitHub Release. The last two jobs pull by digest and verify the downloads anonymously.
 3. In a new pull request, write the full ID of that commit into `generator.rev`. Its checks and `site-preview` use
    the new release; compare that preview with the one of an earlier pull request.
 4. To roll back, open a pull request that writes the commit of the previous release back into `generator.rev`.
 
 A content change that needs a new generator feature waits for step 3: it lands with or after the pin update.
+
+To publish an existing tag, run **Actions → Release the generator → Run workflow** from `main` and enter the tag.
+The workflow also accepts annotated tags. On the first publication, a package admin must set the
+`edu` package visibility to **Public** in the organization's package settings. After changing visibility,
+rerun any failed verification jobs. [Package settings](https://github.com/orgs/rust-edu/packages/container/edu/settings)
 
 ### Preview of a pull request
 The checks of each pull request that runs the site check attach the site with its drafts as `site-preview`; its
