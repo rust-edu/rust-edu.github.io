@@ -1,0 +1,29 @@
+name: ci
+
+# `make check` for each pull request and each push to main: the lockfile, the format, the lints and
+# the tests, offline. The rules of main require the status of the `check` job.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # With no name, rustup installs the toolchain of rust-toolchain.toml, with its components.
+      - name: Install the Rust of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - name: Check the lockfile, the format, the lints and the tests
+        run: make check

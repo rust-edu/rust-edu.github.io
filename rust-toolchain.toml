@@ -1,5 +1,6 @@
-# The Dockerfile's FROM tag names the same Rust version; CI fails when they differ, and Dependabot
-# bumps both in one pull request.
+# The Rust that builds, lints and tests the generator; rustup installs it on first use. In
+# rust-edu.github.io, the Dockerfile's FROM tag names the same version: CI fails when they differ,
+# and Dependabot bumps both in one pull request.
 [toolchain]
 channel = "1.100.1"
 components = ["clippy", "rustfmt", "rust-analyzer"]

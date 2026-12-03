@@ -11,6 +11,11 @@ Native and Docker website builds, the Compose preview and the Pages deploy use t
 generator check or both, as its changed files call for, behind the one required `generator` status
 ([issue #31](https://github.com/rust-edu/rust-edu.github.io/issues/31)). Unlike step 3 below, the classifier lists
 changed paths with `--no-renames`, since rename detection would hide the old side of a rename.
+For [issue #33](https://github.com/rust-edu/rust-edu.github.io/issues/33), the destination is
+[rust-edu/edu](https://github.com/rust-edu/edu), and its history starts with one snapshot commit of a release rather
+than filtered history. `make export-generator` writes that commit and a `v*` tag, both naming the source tag and
+commit, and `make verify-generator-release` installs and uses the result as a new user would. `generator/` carries
+the README, agent instructions, security policy, `Makefile`, lockfile guard and CI of the standalone repository.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a

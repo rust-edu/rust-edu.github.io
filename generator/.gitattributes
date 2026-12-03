@@ -1,0 +1,3 @@
+# LF line endings in every checkout, even where Git would write CRLF, as Git for Windows does by
+# default: the lockfile guard and the golden and fixture tests read these files byte by byte.
+* text=auto eol=lf

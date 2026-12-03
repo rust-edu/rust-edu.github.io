@@ -64,6 +64,12 @@ change you made in `generator/`. Both native previews include drafts.
 ## 🦀 The Generator
 The four crates in `generator/` use the Rust standard library to check pages and links and build the site.
 To install `edu` or use its library from another project, see the [generator README](generator/README.md).
+The generator is moving to its own repository, [rust-edu/edu](https://github.com/rust-edu/edu)
+([issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17)). Until `generator.rev` names a release of
+that repository, the website builds with the releases tagged here, and generator changes are made in `generator/`.
+The generator README's install commands already name rust-edu/edu, which has no release yet; until it has, install
+a release tagged here, such as
+`cargo install --git https://github.com/rust-edu/rust-edu.github.io --tag generator-v0.1.0 --locked edu-site`.
 
 ## 🔧 Checking and Deploying
 
@@ -72,7 +78,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the native site and generator checks, the guards, the pin resolver, CI routing and offline Rust cooldown tests. Run it before proposing a change. |
+| `make check` | Runs the native site and generator checks, the guards, the pin resolver, generator export, CI routing and offline Rust cooldown tests. Run it before proposing a change. |
 | `make check-site` | Checks pages, links and fork feed URLs with the pinned generator. |
 | `make build` | Builds the site into `public/` with the pinned generator. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts with the pinned generator at <http://127.0.0.1:1111>. |
@@ -81,7 +87,7 @@ Run these commands from the website repository root so `edu` reads this site's c
 | `make guards` | Checks the pin, the working-tree lockfile, the live Docker stage and the shared Rust toolchain pin. |
 | `make ci` | Runs every check of CI: the routing tests, `make ci-site` and `make ci-generator`. It needs Docker. |
 | `make ci-site` | CI's site check: the guards, `make guard-merged` and the pin tests, then, in Docker, the site check with the pinned generator, which compares two builds. It needs Docker. |
-| `make ci-generator` | CI's generator check: the guards and the pin resolver test, then, in Docker, the same site check with the working-tree generator, followed by its format, lints and tests. It needs Docker. |
+| `make ci-generator` | CI's generator check: the guards, the pin resolver test and `make test-generator-release`, then, in Docker, the same site check with the working-tree generator, followed by its format, lints and tests. It needs Docker and Rust. |
 | `make preview` | Builds the site with its drafts into `preview/` with the pinned generator, as CI does for the reviewers of a pull request. It needs Docker. |
 | `make site` | Builds the live site into `site/` with the pinned generator, as the deploy does. It needs Docker. |
 | `make serve-docker` | Previews the site and drafts in Docker Compose with the pinned generator at <http://127.0.0.1:1111>. |
@@ -122,12 +128,41 @@ image are available locally, website builds work offline.
 1. Merge the generator change into `main`. The `make ci-generator` of its pull request also checks the website with
    it, so a change that tightens a check fixes the content that the check would reject in the same pull request.
 2. Tag the merged commit as the next release, such as `generator-v0.2.0`, with `[workspace.package] version` in
-   `generator/Cargo.toml` already set to that version.
+   `generator/Cargo.toml`, `generator/Cargo.lock` and the install commands of `generator/README.md` already set to
+   that version.
 3. In a new pull request, write the full ID of that commit into `generator.rev`. Its checks and `site-preview` use
    the new release; compare that preview with the one of an earlier pull request.
 4. To roll back, open a pull request that writes the commit of the previous release back into `generator.rev`.
 
 A content change that needs a new generator feature waits for step 3: it lands with or after the pin update.
+
+#### Export a release to rust-edu/edu
+
+The standalone repository starts from one snapshot of a release, which `make export-generator` makes. This
+repository keeps the history before it.
+
+1. Merge and tag a release as in steps 1 and 2 above. Its `generator/` has to hold the files of a repository of its
+   own: a README for that repository, `AGENTS.md`, `SECURITY.md`, a `Makefile`, `scripts/check-lock.sh` and the
+   `.github/` folder with its CI.
+2. Run `make export-generator TAG=generator-v0.1.1 DEST=../edu`. It writes a new Git repository with one commit,
+   holding the release's `generator/` and its `rust-toolchain.toml`, tagged `v0.1.1`. The commit and the tag name the
+   source tag and commit. The export refuses a tag that is not annotated or not on `main`, or whose manifests,
+   lockfile or README install commands name another version, and a release whose Markdown links would lead out of
+   the new repository or name its files in another case. It checks each exported file against the release.
+3. Run `make verify-generator-release URL=file:///path/to/edu TAG=v0.1.1` with the `file://` address that the export
+   prints. From an empty Cargo home and a clone of the tag, it runs the release's `make check`, installs `edu` with
+   `cargo install --locked`, checks and builds the release's fixture site with it, and builds and runs a Cargo project
+   that depends on `edu-markdown` and `edu-site` at the tag.
+4. Soon after the release is merged, since the generator README's install commands name `rust-edu/edu`, push
+   `main` and the tag to the empty `rust-edu/edu` repository, then run the same check with
+   `URL=https://github.com/rust-edu/edu`. There, require the `check` status of its CI on `main`. Then remove the
+   interim install command from the generator section above.
+
+`make test-generator-export` exports a release made from the working tree in temporary repositories, so a change to
+`generator/` that would break the standalone repository, such as a relative link out of it, fails `make check`.
+`make test-generator-release` then runs step 3 on that export, from a `file://` URL. It builds the workspace three
+times, with the Rust of `rust-toolchain.toml` and with the default Rust, so `make check` leaves it out and
+`make ci-generator` runs it, on CI with the runner's Rust.
 
 ### Preview of a pull request
 The checks of each pull request that runs the site check attach the site with its drafts as `site-preview`; its
