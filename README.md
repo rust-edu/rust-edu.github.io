@@ -99,7 +99,7 @@ parser in `generator/`, `make serve-candidate` previews that edit, while `make s
 pinned release. When maintainers want the website to use the new parser, they update the pin in a pull request so
 reviewers can see exactly which release the website is adopting.
 
-The file contains one full 40-character lowercase Git commit ID (`4ff0e5a…` for `generator-v0.1.0`), and that commit
+The file contains one full 40-character lowercase Git commit ID (`ec706ed…` for `generator-v0.1.1`), and that commit
 must already be on `main`. Forks that copy only `main` fetch the release from there, and a squash or rebase merge
 would leave out a commit that only a pull request's branch holds. `make guards` checks the pin against `origin/main`,
 or `upstream/main` in a clone of a fork, as far as the history of the clone shows. In a shallow clone, or before the
