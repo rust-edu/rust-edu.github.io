@@ -32,6 +32,7 @@ A research note collects the facts that a plan stands on.
 | [0004 — What to Keep from the August Plan](../../generator/docs/design/research/0004-prior-plan-salvage.md) | The decisions of an earlier plan that do not depend on Zola | the generator |
 | [0005 — Renderer Architecture & CI/CD Compilation Review](../../generator/docs/design/research/0005-renderer-ci-caching-review.md) | A review of the generator, and of how its builds compile and cache on a laptop and in CI | the generator |
 | [0006 — Atom and RSS Feeds of the News](../../generator/docs/design/research/0006-atom-and-rss-feeds.md) | The shape of the two news feeds, and the prototype that became them | the generator |
+| [0007 — Static Linux builds and cold website checks](../../generator/docs/design/research/0007-static-edu-runtime.md) | Native AMD64 and ARM64 smoke tests, image sizes, and cold runner timings for a prebuilt generator | the generator and site |
 
 ## Where these notes go
 
