@@ -4,6 +4,7 @@
 .PHONY: resolve-generator build serve serve-candidate serve-docker ci ci-site ci-generator preview site
 
 .PHONY: guard-rust-cooldown test-rust-cooldown
+.PHONY: static-runtime-images check-static-website test-static-runtime
 
 MANIFEST := generator/Cargo.toml
 # Use absolute paths because the feed check runs edu from a temporary site. Each workspace builds
@@ -21,7 +22,21 @@ BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
 PINNED_CONTEXT = --build-context generator="$$workspace"
 CANDIDATE_CONTEXT = --build-context generator=generator
 
+STATIC_RUNTIME ?= edu-static-runtime:local
+STATIC_SERVE ?= edu-static-serve:local
+
 check: guards check-site check-generator test-generator-pin test-ci-routing test-rust-cooldown ## Check both the pinned website and working generator
+
+static-runtime-images: ## Build the issue 44 check and serve prototypes for the selected Docker platform
+	@$(RESOLVE_PIN) && docker build $(PINNED_CONTEXT) -f tests/static-runtime/Dockerfile --target runtime -t "$(STATIC_RUNTIME)" . \
+	    && docker build $(PINNED_CONTEXT) -f tests/static-runtime/Dockerfile --target serve -t "$(STATIC_SERVE)" .
+
+check-static-website: ## Exercise the production check and live stages with the prebuilt prototype
+	docker build --build-context "edu=docker-image://$(STATIC_RUNTIME)" --target live --output type=cacheonly .
+
+test-static-runtime: static-runtime-images ## Check the static images against the website and a fixture
+	$(MAKE) check-static-website
+	@$(RESOLVE_PIN) && sh tests/static-runtime/check.sh "$$workspace" "$(STATIC_RUNTIME)" "$(STATIC_SERVE)"
 
 check-site: ## Check the website and its fork feed URLs with the pinned generator
 	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
