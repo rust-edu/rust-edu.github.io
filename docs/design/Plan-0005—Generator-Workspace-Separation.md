@@ -11,11 +11,12 @@ Native and Docker website builds, the Compose preview and the Pages deploy use t
 generator check or both, as its changed files call for, behind the one required `generator` status
 ([issue #31](https://github.com/rust-edu/rust-edu.github.io/issues/31)). Unlike step 3 below, the classifier lists
 changed paths with `--no-renames`, since rename detection would hide the old side of a rename.
-For [issue #33](https://github.com/rust-edu/rust-edu.github.io/issues/33), the destination is
-[rust-edu/edu](https://github.com/rust-edu/edu), and its history starts with one snapshot commit of a release rather
-than filtered history. `make export-generator` writes that commit and a `v*` tag, both naming the source tag and
-commit, and `make verify-generator-release` installs and uses the result as a new user would. `generator/` carries
-the README, agent instructions, security policy, `Makefile`, lockfile guard and CI of the standalone repository.
+For [issue #33](https://github.com/rust-edu/rust-edu.github.io/issues/33),
+[PR #55](https://github.com/rust-edu/rust-edu.github.io/pull/55) prepared an export of each release to a separate
+repository, `rust-edu/edu`. On 2026-12-02 that repository was dropped: the generator stays in `generator/`, its
+releases are the `generator-v*` tags of this repository, and the export tooling and the files `generator/` carried
+for the other repository were removed. The
+[later repository split](#repository-history-and-the-later-repository-split) is no longer planned.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a

@@ -30,9 +30,7 @@ written in Rust using only the standard library.
   preview uses, native or in Docker, including the Pages deploy.
 - [`generator/`](generator/README.md): Cargo workspace with four `std`-only crates under `generator/crates/`:
   `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template` (`edu-template`) and `site` (`edu-site`, binary
-  `edu` with `check`, `build`, `serve`). Its README, `AGENTS.md`, `SECURITY.md`, `Makefile`, `scripts/` and
-  `.github/` serve the standalone repository [rust-edu/edu](https://github.com/rust-edu/edu) that a release is
-  exported to; GitHub ignores that `.github/` here.
+  `edu` with `check`, `build`, `serve`).
 - `generator/docs/`: The generator guide, design plans and supporting research.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
@@ -51,9 +49,8 @@ written in Rust using only the standard library.
 - CI routes each PR by its changed files (`scripts/classify-changes.sh`, both sides of renames, deleted paths
   included). Website inputs, `generator.rev` and docs run `make ci-site` (guards, `make guard-merged`, pin tests,
   then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft
-  artifact). `generator/` runs `make ci-generator` (guards, pin resolver, export and release tests, then in Docker
-  the same website check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown
-  paths run both.
+  artifact). `generator/` runs `make ci-generator` (guards, pin resolver test, then in Docker the same website
+  check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown paths run both.
   The required `generator` job passes only if every needed check passed. `make ci` runs everything, including
   `make test-ci-routing`. Give any new top-level path a group in `scripts/classify-changes.sh`.
 - `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
@@ -61,11 +58,6 @@ written in Rust using only the standard library.
   `make resolve-generator` prints its extracted workspace path.
 - `make serve`, `make serve-candidate` and `make serve-docker` include drafts at `http://127.0.0.1:1111` until
   stopped. Start them in the background.
-- `make export-generator TAG=generator-vX.Y.Z DEST=…` exports a tagged release into a new one-commit repository, and
-  `make verify-generator-release URL=… TAG=vX.Y.Z` installs and uses it as a new user would
-  ([README](README.md#export-a-release-to-rust-eduedu)). Maintainers run them; never push to `rust-edu/edu` or create
-  tags unless asked. `make test-generator-release` runs both on the working tree; it builds the workspace three
-  times, so `make check` leaves it out and `make ci-generator` runs it.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
 - Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current
@@ -122,10 +114,6 @@ written in Rust using only the standard library.
   tags. Use `_` wildcard arms only when matching open input text being parsed.
 - **Stable Markdown output.** Update `generator/crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
 - **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
-- **Standalone-ready.** [`generator/AGENTS.md`](generator/AGENTS.md) repeats these rules for the standalone
-  repository; change both together. Relative and `/…` links in `generator/` Markdown must name a file or folder inside
-  `generator/`, in the same case; link to website files with `https://` addresses. A release also sets the install
-  commands of `generator/README.md` to its version. `make test-generator-export` checks both.
 
 ## Build and deploy
 
