@@ -7,7 +7,7 @@ serve=$3
 work=$(mktemp -d "${TMPDIR:-/tmp}/edu-static.XXXXXXXX")
 server=
 cleanup() {
-    if [ -n "$server" ]; then docker rm -f "$server" >/dev/null; fi
+    if [ -n "$server" ]; then docker rm -f "$server" >/dev/null 2>&1 || :; fi
     rm -rf "$work"
 }
 trap cleanup EXIT

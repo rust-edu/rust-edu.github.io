@@ -1,4 +1,7 @@
 # Build and run with the generator context selected by generator.rev.
+# Without that context, COPY fails on the empty stage.
+FROM scratch AS generator
+
 FROM rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915 AS compiler
 WORKDIR /build
 COPY --from=generator Cargo.toml Cargo.lock ./
