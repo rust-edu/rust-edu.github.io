@@ -15,9 +15,9 @@ issue. For a change to the look of the site, add a picture of before and after.
 <!-- The check of the pull request runs by itself, and names the file, line and column of a mistake. -->
 
 - [ ] The check of this pull request passes, or `make check` passes on my computer.
-- [ ] I looked at the result: GitHub's *Preview* tab, the `site-preview` that the checks attach, or `make serve-docker`.
+- [ ] I looked at the result: GitHub's *Preview* tab, the `site-preview` that the checks attach, or `make serve`.
 - [ ] A page or file that moved or went away has its old address under `redirects` in `urls.yaml`, or its line left `keep` on purpose.
-- [ ] A change to `generator.rev` names a release on `main` of rust-edu-cms, and I compared its `site-preview` with the current site.
+- [ ] A change of the `edu-cms` image in the `Dockerfile` pins a release of rust-edu-cms, and I compared its `site-preview` with the current site.
 
 ## AI acknowledgement
 

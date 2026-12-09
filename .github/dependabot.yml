@@ -1,13 +1,8 @@
-# Pull requests that keep the pinned versions current: each week, the actions, whose pins are
-# commits with their version in a comment on the same line, in one pull request; and the Docker
-# image with rust-toolchain.toml in another. The two name the same Rust (ci.yml fails when they
-# differ), so they form one group, and a Rust release bumps both in one pull request.
+# Pull requests that keep the pinned versions current, each week: the actions, whose pins are
+# commits with their version in a comment on the same line, in one pull request; and the generator,
+# the edu-cms image that the Dockerfile pins by tag and digest, in another. A new release of
+# rust-edu-cms thus arrives as a pull request whose checks and site-preview use it.
 version: 2
-
-multi-ecosystem-groups:
-  rust:
-    schedule:
-      interval: "weekly"
 
 updates:
   - package-ecosystem: "github-actions"
@@ -20,14 +15,5 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/"
-    cooldown:
-      default-days: 7
-    patterns: ["*"]
-    multi-ecosystem-group: "rust"
-
-  - package-ecosystem: "rust-toolchain"
-    directory: "/"
-    cooldown:
-      default-days: 7
-    patterns: ["*"]
-    multi-ecosystem-group: "rust"
+    schedule:
+      interval: "weekly"

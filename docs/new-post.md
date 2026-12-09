@@ -98,8 +98,7 @@ these differently from GitHub's preview, so the check stops at them. [editing.md
 5. Update your branch if `main` moves. After the check passes, a maintainer can merge the post. Published posts
    then appear on the site and in the feeds. See the [branch workflow](../README.md#branch-workflow).
 
-To see the post as the site shows it before you propose it, run `make serve-docker` in the repository, with
+To see the post as the site shows it before you propose it, run `make serve` in the repository, with
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, and open <http://127.0.0.1:1111/news/>.
-With Rust installed, `make serve` does the same without Docker. Both use the generator release recorded in
-`generator.rev`, the one that builds the live site, and fetch it the first time (see
-[How builds select the generator](../README.md#how-builds-select-the-generator)).
+It uses the generator release that the `Dockerfile` pins, the one that builds the live site, and downloads it the
+first time (see [How builds select the generator](../README.md#how-builds-select-the-generator)).

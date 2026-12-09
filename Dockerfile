@@ -1,64 +1,42 @@
-# The generator's toolchain, the same on laptops and in CI. Every build takes the generator
-# workspace, the commit of rust-edu/rust-edu-cms that generator.rev pins, as a build context named
-# `generator`, which the Makefile passes:
-#   --build-context generator="$(sh scripts/resolve-generator.sh)"
-# `make ci` checks the site, `make preview` and `make site` build it, and `make serve-docker`
-# previews it with Compose.
-# The tag names the Rust version of rust-toolchain.toml (CI fails when they differ); the digest
-# pins the image, since tags are re-pushed. Dependabot bumps the tag, the digest and
-# rust-toolchain.toml in one pull request.
-FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS toolchain
-# The image installs Rust's minimal profile, which lacks the components of rust-toolchain.toml.
-RUN rustup component add clippy rustfmt rust-analyzer
-WORKDIR /src
-COPY rust-toolchain.toml ./
-
-# A build context named `generator` replaces this stage. Without one, the build stops here.
-FROM toolchain AS generator
-RUN echo 'Dockerfile: error: pass the generator workspace with --build-context generator=DIR, as the Makefile targets do; for Compose, run make serve-docker' >&2 \
-    && exit 1
-
-# `edu`, built from the workspace in the context. Its own .dockerignore keeps out target/.
-FROM toolchain AS edu
-WORKDIR /src/generator
-COPY --from=generator Cargo.toml Cargo.lock clippy.toml rustfmt.toml ./
-COPY --from=generator crates/ crates/
-RUN --network=none cargo build -p edu-site --release --locked --offline \
-    && install -m 0755 target/release/edu /usr/local/bin/edu
+# The generator, edu-cms, from the image that rust-edu/rust-edu-cms publishes with each release:
+# a small Linux image for amd64 and arm64, so Docker runs it on Linux and on macOS alike. Its
+# entrypoint is edu-cms and its working directory /site. The tag names the release, and the digest
+# pins the image, since tags are re-pushed. Every check, preview and build of the site, and the
+# deploy, use this line: `make guards` checks its form, `make guard-release` that the digest is the
+# one that the release published, and Dependabot proposes each new release, tag and digest together.
+FROM ghcr.io/rust-edu/edu-cms:0.2.0@sha256:73808171f7912227cdc4fd69967c91076a431edd63824cc31925c683478b7556 AS edu-cms
 
 # Check every page, then build the site twice to see that both builds are the same. Editing a page
-# reuses the generator build above.
-FROM edu AS check
-WORKDIR /src
+# reuses the image above.
+FROM edu-cms AS check
 COPY site.yaml urls.yaml ./
 COPY layouts/ layouts/
 COPY static/ static/
 COPY content/ content/
-RUN --network=none edu check
+RUN --network=none edu-cms check
 COPY tests/check-feed-ids.sh tests/check-feed-ids.sh
-RUN --network=none sh tests/check-feed-ids.sh /usr/local/bin/edu
-RUN --network=none edu build && mv public /tmp/first \
-    && edu build && diff -r /tmp/first public
+RUN --network=none sh tests/check-feed-ids.sh edu-cms
+RUN --network=none edu-cms build && mv public /tmp/first \
+    && edu-cms build && diff -r /tmp/first public
 
 # The live site, which deploy.yml publishes, at the address that GitHub Pages gives, or else at the
 # base_url of site.yaml; `make site` writes it into site/.
 FROM check AS live
 ARG BASE_URL
-RUN --network=none if [ -n "$BASE_URL" ]; then edu build --base-url "$BASE_URL"; \
-    else edu build; fi
+RUN --network=none if [ -n "$BASE_URL" ]; then edu-cms build --base-url "$BASE_URL"; \
+    else edu-cms build; fi
 FROM scratch AS site
-COPY --from=live /src/public /
+COPY --from=live /site/public /
 
 # The site with its drafts, which CI attaches to each pull request; `make preview` writes it into
 # preview/.
 FROM check AS drafts
-RUN --network=none edu build --drafts
+RUN --network=none edu-cms build --drafts
 FROM scratch AS preview
-COPY --from=drafts /src/public /
+COPY --from=drafts /site/public /
 
-# `edu serve` on the files of the site, which compose.yaml mounts at /site, read-only: the server
-# builds the site in memory.
-FROM edu AS serve
-WORKDIR /site
+# `edu-cms serve` on the files of the site, which compose.yaml mounts at /site, read-only: the
+# server builds the site in memory.
+FROM edu-cms AS serve
 EXPOSE 1111
-CMD ["edu", "serve", "--drafts", "--bind", "0.0.0.0:1111"]
+CMD ["serve", "--drafts", "--bind", "0.0.0.0:1111"]

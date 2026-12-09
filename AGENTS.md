@@ -3,10 +3,10 @@
 This file is for AI coding agents. It is at the root of the repository because that is where coding agents look for it.
 People: start at [README.md](README.md); you do not need this file.
 
-This repository is the source of <https://rust-edu.org/>: Markdown content rendered by a custom static site generator
-written in Rust using only the standard library. The generator, `edu`, lives in its own repository,
-[rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), with its own `AGENTS.md`; this one pins a commit of
-it in `generator.rev`. Make generator changes there, not here.
+This repository is the source of <https://rust-edu.org/>: Markdown content rendered by a custom static site generator.
+The generator, `edu-cms`, lives in its own repository, [rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms),
+with its own `AGENTS.md`; this one runs it from the release image `ghcr.io/rust-edu/edu-cms` that the first `FROM` line
+of `Dockerfile` pins by tag and digest. Make generator changes there, not here; this repository holds no Rust.
 
 - **Self-contained agent docs:** This file (plus [docs/ai/new-post.md](docs/ai/new-post.md) when drafting a news post)
   gives agents the repository map, commands and exact parser/code rules in machine-oriented form so you do not need to
@@ -27,38 +27,31 @@ it in `generator.rev`. Make generator changes there, not here.
   `404.html`). `layout.html` holds the theme toggle's two inline scripts, the site's only JS.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
-- `urls.yaml`: `keep` (preserved public paths checked by `edu check`) and `redirects` (`from` / `to` pairs).
-- `generator.rev`: the full commit, already on `main` of rust-edu-cms, of the generator release that every website
-  check, build and preview uses, native or in Docker, including the Pages deploy.
-- `Dockerfile`, `compose.yaml`, `rust-toolchain.toml`: the Docker build of the site and its preview, which compile the
-  pinned generator, and the Rust they use.
-- `scripts/`: the pin resolver, its lockfile guard and the Rust cooldown; `tests/`: their tests, the feed ID check and
-  the Pages trigger test.
+- `urls.yaml`: `keep` (preserved public paths checked by `edu-cms check`) and `redirects` (`from` / `to` pairs).
+- `Dockerfile`: the generator pin, `FROM ghcr.io/rust-edu/edu-cms:<version>@sha256:<digest> AS edu-cms`, which every
+  website check, build and preview uses, including the Pages deploy, then the stages that check and build the site.
+  `compose.yaml`: the preview, from the `serve` stage.
+- `scripts/check-edu-cms-pin.sh`: the pin check; `tests/`: its test, the feed ID check and the Pages trigger test.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
-- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the fetched generator pin, ignored by git. **Never
-  edit them.**
+- `public/`, `site/`, `preview/`: Build outputs, ignored by git. **Never edit them.**
 
 ## Commands and workflow
 
-- `make check` from the repository root runs the guards, the pinned website check and the tests of the pin
-  resolver, the Pages trigger and the Rust cooldown. **Must pass before a change is done.**
-- `make guards` validates the format of `generator.rev` and, as far as the cache shows, that its commit is on `main`
-  of rust-edu-cms (before the first fetch it prints a note and passes; `make guard-merged`, which `make ci-site` and
-  the Pages deploy run, fetches that `main` and fails unless the commit is on it). It also verifies that `Dockerfile`
-  has `FROM check AS live`, and that `Dockerfile` and `rust-toolchain.toml` pin the same Rust version. The resolver
-  checks that the pinned `Cargo.lock` lists only the crates of `scripts/check-generator-lock.sh`, none from elsewhere.
-- CI runs on every PR: the Rust cooldown, the Pages trigger test, `make ci-site` (guards, `make guard-merged`, pin
-  tests, then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the
-  draft artifact). The required `generator` job passes only if that check passed. `make ci` runs it all locally.
-- `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
-  use the generator selected by `generator.rev`. The resolver fetches it from rust-edu-cms into `.cache/generator/`
-  the first time (`GENERATOR_REPO` overrides the URL), then works offline. `make resolve-generator` prints its
-  extracted workspace path. `make check-candidate CANDIDATE=DIR` and `make serve-candidate CANDIDATE=DIR` use a
-  checkout of rust-edu-cms instead.
-- `make serve`, `make serve-candidate` and `make serve-docker` include drafts at `http://127.0.0.1:1111` until
-  stopped. Start them in the background.
-- **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
+- `make check` from the repository root runs the guards, the website check in Docker with the pinned `edu-cms`, and
+  the tests of the pin check and the Pages trigger. **Must pass before a change is done.** It needs Docker and Ruby.
+- `make guards` validates, offline, that `Dockerfile` has exactly one `FROM` line of `ghcr.io/rust-edu/edu-cms`, with
+  a release version tag and a `sha256` digest, and `FROM check AS live`. `make guard-release`, which `make ci-site`
+  and the Pages deploy run, fetches the `image-digest.txt` of that release of rust-edu-cms and fails unless it names
+  the pinned digest.
+- CI runs on every PR: the Pages trigger test, `make ci-site` (guards, `make guard-release`, the pin test, then the
+  website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft artifact). The
+  required `generator` job passes only if that check passed. `make ci` runs it all locally.
+- `make check-site`, `make build`, `make serve`, `make preview` and `make site` run the pinned image in Docker, on
+  Linux and macOS alike. `make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another
+  `edu-cms` natively instead, such as a build of a rust-edu-cms checkout.
+- `make serve` includes drafts at `http://127.0.0.1:1111` until stopped. Start it in the background.
+- **Fix causes, never weaken checks:** `edu-cms check` and `make guards` report `file:line:col: error: …` with hints. Fix
   the underlying mistake; never weaken a check, lint or test to make it pass.
 - Follow the [branch workflow](README.md#branch-workflow). Start each new change on a prefixed branch from current
   `main`. Keep it up to date and merge through a pull request to `main` after the required `generator` check passes.
@@ -79,7 +72,7 @@ it in `generator.rev`. Make generator changes there, not here.
 - **YAML subset (`edu-yaml`):** Page headers start at line 1 with `---` and close with `---`. Block maps and `- ` lists
   only; spaces only (no tabs). Double-quote any scalar that contains `: ` or ` #` (starts a comment), ends with `:`, or
   starts with `` & * ! [ { | > ? - % @ ` , : ] } ' " ``. Double-quote escapes: `\"`, `\\`, `\n`, `\t` only.
-- **Allowed frontmatter keys** (any other key fails `edu check`):
+- **Allowed frontmatter keys** (any other key fails `edu-cms check`):
   - Any page or `_index.md`: `title` (non-blank; required unless `redirect_to` is set), `template` (file in
     `layouts/`), `draft` (`true` or `false`; `draft: true` forbidden on `content/_index.md`).
   - Content pages only (not `_index.md`): `date` (`YYYY-MM-DD`, valid calendar date >= `1900-01-01`; required inside
@@ -104,23 +97,22 @@ it in `generator.rev`. Make generator changes there, not here.
 - The generator's code, tests, docs and releases live in
   [rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), whose `AGENTS.md` holds its rules (standard
   library only, no `unsafe`, no panics on input, strict parsers, enums over strings, golden tests). Do not add Rust
-  code to this repository.
-- To adopt a release, change `generator.rev` to the full commit of its `v*` tag, which must be on `main` of
-  rust-edu-cms, in a pull request of its own, and compare its `site-preview`. A release that adds a crate also adds
-  it to `crates` in `scripts/check-generator-lock.sh`. Content that needs a new generator feature lands with or after
-  that pin.
-- To try an unreleased generator change against this site, run `make check-candidate CANDIDATE=DIR` or
-  `make serve-candidate CANDIDATE=DIR` with a checkout of rust-edu-cms. The `edu` CLI reads the site in its working
-  directory.
+  code, a Rust toolchain or a build of the generator to this repository.
+- To adopt a release, set the tag of the `edu-cms` `FROM` line to its version and the digest to the one in that
+  release's `image-digest.txt` (Dependabot proposes both weekly), in a pull request of its own, and compare its
+  `site-preview`.
+  Content that needs a new generator feature lands with or after that pin.
+- To try an unreleased generator change against this site, build `edu-cms` in a checkout of rust-edu-cms and run
+  `make check-site EDU_CMS=DIR/target/debug/edu-cms` or `make serve EDU_CMS=…`. The `edu-cms` CLI reads the site
+  in its working directory.
 
 ## Build and deploy
 
-- Pages publishes on website and build changes to `main`, including a change of `generator.rev`. Documentation-only
-  pushes skip deployment. Manual runs use the Pages base URL. Exercise the push filters with `make test-pages-trigger`.
+- Pages publishes on website and build changes to `main`, including a change of the generator pin in
+  `Dockerfile`. Documentation-only pushes skip deployment. Manual runs use the Pages base URL. Exercise the push filters with `make test-pages-trigger`.
 
 - Keep `FROM check AS live` in `Dockerfile`.
-- Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
 - Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Docker
-  gets the generator only as the `generator` build context that the Makefile passes.
+  gets the generator only from the pinned `edu-cms` image.
 - Keep GitHub Actions pinned by commit SHA and Docker images pinned by digest.

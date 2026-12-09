@@ -1,9 +1,9 @@
 name: ci
 
-# Each pull request checks the website with the generator release in generator.rev, a commit of
-# rust-edu/rust-edu-cms, and attaches a preview; one required status, `generator`, gathers the
-# result. The generator's own checks run in that repository. The Make targets run locally too:
-# `make ci-site`, and `make ci` for every check.
+# Each pull request checks the website with the generator, edu-cms, from the image of the
+# rust-edu-cms release that the Dockerfile pins, and attaches a preview; one required status,
+# `generator`, gathers the result. The generator's own checks run in that repository. The Make
+# targets run locally too: `make ci-site`, and `make ci` for every check.
 on:
   pull_request:
 
@@ -27,22 +27,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The merge of the pull request into main, and its two parents: enough for the cooldown
-          # to compare the pins with main.
-          fetch-depth: 2
-      - name: Check the cooldown for changed Rust pins
-        env:
-          RUST_COOLDOWN_BASE: ${{ github.event.pull_request.base.sha }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make test-rust-cooldown guard-rust-cooldown
       - name: Test the paths that publish
         run: make test-pages-trigger
       - name: Check the guards and the website in Docker
         # .github/annotate-errors.sed also writes each `file:line:col: error: …` as an annotation,
         # which GitHub shows on that line of the pull request. A pipe ends with the result of its
         # last command, and `sed` always succeeds; with `pipefail`, the step fails when Make does.
-        # `2>&1` sends the errors of Make and Docker through the filter too. `make guard-merged`
-        # fetches main of rust-edu-cms to confirm that generator.rev names a release on it.
+        # `2>&1` sends the errors of Make and Docker through the filter too. `make guard-release`
+        # fetches the release of the pinned edu-cms to confirm that it published that image.
         run: |
           set -o pipefail
           make ci-site 2>&1 | sed -u -E -f .github/annotate-errors.sed

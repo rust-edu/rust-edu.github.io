@@ -32,7 +32,7 @@ authors:
 ---
 ```
 
-- **Allowed keys** (every other key is rejected by `edu check`):
+- **Allowed keys** (every other key is rejected by `edu-cms check`):
   - `title` (required): non-blank single-line scalar; rendered as the page's `<h1>`.
   - `date` (required): valid calendar date >= `1900-01-01` formatted strictly as `YYYY-MM-DD`.
   - `authors` (required): block list of non-blank author names, one per line indented with two spaces and `- `.
@@ -68,7 +68,7 @@ Write the body immediately after the closing `---` using only the accepted Commo
   - Backslash escapes (`\*`, `\_`, `\[`, `\<`, `\~`) and only the four XML character references `&amp;`, `&lt;`, `&gt;`
     and `&quot;`.
   - Hard line breaks via two trailing spaces or a trailing `\` before a newline.
-- **Rejected syntax (`edu check` fails on all of these):**
+- **Rejected syntax (`edu-cms check` fails on all of these):**
   - Raw HTML tags or HTML comments (`<!-- ... -->`).
   - GFM tables, footnotes (`[^1]`), task lists (`- [ ]`), and `~~strikethrough~~`.
   - Horizontal rules (`---`, `***`, `___`), setext headings underlined with `===` or `---`, 4-space indented code

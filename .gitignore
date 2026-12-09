@@ -2,8 +2,6 @@
 .idea
 
 public.tmp/
-/target
-/.cache/
 preview/
 /site/
 /public/
