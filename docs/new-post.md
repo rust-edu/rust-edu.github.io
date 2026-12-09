@@ -95,8 +95,9 @@ these differently from GitHub's preview, so the check stops at them. [editing.md
 
    Fix that line in the pull request, and the check runs again. On your first pull request here, the check waits
    until a maintainer lets it run.
-5. Update your branch if `main` moves. After the check passes, a maintainer can merge the post. Published posts
-   then appear on the site and in the feeds. See the [branch workflow](../README.md#branch-workflow).
+5. Update your branch if `main` moves. After the check passes, a maintainer can merge the post. It appears on the
+   site and in the feeds with the next [release](../README.md#release-and-deploy) of the site, which a maintainer
+   starts. See the [branch workflow](../README.md#branch-workflow).
 
 To see the post as the site shows it before you propose it, run `make serve` in the repository, with
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, and open <http://127.0.0.1:1111/news/>.

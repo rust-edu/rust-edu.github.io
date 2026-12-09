@@ -905,6 +905,157 @@ pre {
     }
 }
 
+/* The release of the site, which release builds show under the links: its
+   version in a pill with a ring of the site's colors, which turns as the footer
+   scrolls into view and spins under the pointer, and a pulse for the live site;
+   then its commit and its day. The turning ring is a registered angle, so it
+   animates; the pulse moves only by scale and opacity, which cost no layout. */
+@property --release-turn {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes release-turn {
+    to {
+        --release-turn: 1turn;
+    }
+}
+
+@keyframes release-pulse {
+    0% {
+        opacity: 0.55;
+        scale: 1;
+    }
+
+    70%,
+    100% {
+        opacity: 0;
+        scale: 3.25;
+    }
+}
+
+.site-footer .release {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.625rem;
+    margin-block: 1.25rem 0;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+
+    & a {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        text-decoration: none;
+    }
+
+    & time {
+        color: var(--color-muted);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.release-version {
+    gap: 0.5rem;
+    padding: 0.3125rem 0.875rem 0.3125rem 0.6875rem;
+    border: 1.5px solid transparent;
+    background:
+        linear-gradient(var(--color-bg) 0 0) padding-box,
+        conic-gradient(from var(--release-turn), var(--color-accent), var(--color-subheading),
+            var(--color-heading), var(--color-link), var(--color-accent)) border-box;
+    box-shadow: 0 0.375rem 1.25rem -0.625rem var(--color-accent);
+
+    /* The version in the shading of the home page's italic word, from the
+       title's orange to the violet of sub-headings: both 4.5:1 on the paper. */
+    & strong {
+        background: linear-gradient(100deg, var(--color-title), var(--color-subheading));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        font-weight: 700;
+    }
+}
+
+.release-label {
+    color: var(--color-muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.release-pulse {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--color-link);
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: inherit;
+    }
+}
+
+.site-footer .release-commit {
+    gap: 0.375rem;
+    padding: 0.3125rem 0.75rem;
+    border: 1px solid var(--color-rule);
+    background: var(--color-bg);
+    color: var(--color-muted);
+    transition: border-color 0.15s ease, color 0.15s ease;
+
+    & code {
+        padding: 0;
+        background: none;
+        color: var(--color-text);
+        font-size: inherit;
+    }
+
+    &:hover {
+        border-color: var(--color-link);
+        color: var(--color-link);
+        text-decoration: none;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .release-pulse::after {
+        animation: release-pulse 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @supports (animation-timeline: view()) {
+        .release-version {
+            animation: release-turn auto linear both;
+            animation-timeline: view();
+        }
+    }
+
+    .release-version:is(:hover, :focus-visible) {
+        animation: release-turn 2.5s linear infinite;
+        animation-timeline: auto;
+    }
+}
+
+/* Plain colors where the reader sets their own. */
+@media (forced-colors: active) {
+    .release-version {
+        border-color: LinkText;
+        background: Canvas;
+
+        & strong {
+            background: none;
+            color: LinkText;
+        }
+    }
+}
+
 /* Paper drops the button's fill, and the shading that colors the italic word,
    which takes a plain color. */
 
@@ -915,13 +1066,21 @@ pre {
         color: var(--color-text);
     }
 
-    .site-hero h1 em {
+    .site-hero h1 em,
+    .release-version strong {
         background: none;
         color: var(--color-title);
     }
 
+    .release-version {
+        border-color: var(--color-rule);
+        background: none;
+        box-shadow: none;
+    }
+
     .feed-menu,
-    .theme-toggle {
+    .theme-toggle,
+    .release-pulse {
         display: none;
     }
 }

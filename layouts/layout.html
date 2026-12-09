@@ -82,6 +82,24 @@
                 {% endfor %}
             </ul>
         </nav>
+        {% if site.release %}
+        {# The release that this site is, which only the release workflow writes into site.yaml: its version, with a ring that turns and a pulse for the live site, then its commit and its day. #}
+        <p class="release">
+            <a class="release-version" href="{{ site.release.url }}" title="Release notes of rust-edu.org {{ site.release.tag }}">
+                <span class="release-pulse" aria-hidden="true"></span>
+                <span class="release-label">Release</span>
+                <strong>{{ site.release.tag }}</strong>
+            </a>
+            <a class="release-commit" href="{{ site.release.commit_url }}" aria-label="Commit {{ site.release.short }}" title="Commit {{ site.release.commit }}">
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/>
+                    <path d="M1 8h4M11 8h4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <code>{{ site.release.short }}</code>
+            </a>
+            <time datetime="{{ site.release.date }}">{{ site.release.date }}</time>
+        </p>
+        {% endif %}
     </footer>
 
     <script>
