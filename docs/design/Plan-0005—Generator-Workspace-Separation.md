@@ -2,7 +2,7 @@
 
 Proposed on 2026-11-26 and reviewed in [PR #24](https://github.com/rust-edu/rust-edu.github.io/pull/24)
 for [issue #17](https://github.com/rust-edu/rust-edu.github.io/issues/17).
-The four crates, their tests and the generator documentation now live under [`generator/`](../../generator/README.md).
+The four crates, their tests and the generator documentation now live under [`generator/`](https://github.com/rust-edu/rust-edu-cms/blob/main/README.md).
 The first release, [`generator-v0.1.0`](https://github.com/rust-edu/rust-edu.github.io/tree/generator-v0.1.0),
 points to the reviewed workspace merge from [PR #48](https://github.com/rust-edu/rust-edu.github.io/pull/48).
 Native and Docker website builds, the Compose preview and the Pages deploy use the release commit in
@@ -17,6 +17,9 @@ repository, `rust-edu/edu`. On 2026-12-02 that repository was dropped: the gener
 releases are the `generator-v*` tags of this repository, and the export tooling and the files `generator/` carried
 for the other repository were removed. The
 [later repository split](#repository-history-and-the-later-repository-split) is no longer planned.
+On 2026-12-09 maintainers chose the split after all: the generator, its history and its release tooling moved to
+[rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), and `generator.rev` pins a commit on its `main`.
+This repository's history was not rewritten.
 
 An editor should be able to fix a news post and preview it with the same generator that builds the
 live site. A Rust developer should be able to install `edu`, build another site, and contribute a
@@ -44,8 +47,8 @@ repository once the generator works independently. [Maintainer follow-up](https:
   flag). Add an allowlist `generator/.dockerignore` (`*`, `!Cargo.toml`, `!Cargo.lock`,
   `!clippy.toml`, `!rustfmt.toml`, `!crates`) so passing `generator/` as a Docker build context
   never uploads host `generator/target/` artifacts.
-- The [generator guide](../../generator/docs/generator.md), [Plan 0002](../../generator/docs/design/Plan-0002—Own-Markdown-Site-Generator.md),
-  [Plan 0004](../../generator/docs/design/Plan-0004—Minifier-Crate.md) and the six [research notes](README.md#research)
+- The [generator guide](https://github.com/rust-edu/rust-edu-cms/blob/main/docs/generator.md), [Plan 0002](https://github.com/rust-edu/rust-edu-cms/blob/main/docs/design/Plan-0002%E2%80%94Own-Markdown-Site-Generator.md),
+  [Plan 0004](https://github.com/rust-edu/rust-edu-cms/blob/main/docs/design/Plan-0004%E2%80%94Minifier-Crate.md) and the six [research notes](README.md#research)
   now live in `generator/docs/`. When the workspace moves, update the human guides and root
   [`AGENTS.md`](../../AGENTS.md), and place generator-specific rules where standalone contributors can find them.
   The site keeps `content/`, `layouts/`, `static/`, `site.yaml`, `urls.yaml`, the editing guides,

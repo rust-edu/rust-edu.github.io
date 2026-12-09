@@ -1,8 +1,20 @@
 #!/bin/sh
-# Run from the repository root. Print the pinned workspace path, or only check the pin: --check
-# checks it as far as the history of this clone shows, and --check-merged fails unless that
-# history shows that the release is on main, so it needs the full history that CI checks out.
+# Run from the repository root. generator.rev pins a commit of the generator's repository,
+# rust-edu/rust-edu-cms, that is on its main. Print the path of that commit's workspace, or only
+# check the pin:
+#
+#   sh scripts/resolve-generator.sh                 the workspace, in .cache/generator/<commit>/
+#   sh scripts/resolve-generator.sh --check         the pin's format, and as far as the cache shows,
+#                                                   that the commit is on main; offline
+#   sh scripts/resolve-generator.sh --check-merged  fetches main and fails unless the commit is on it
+#
+# The commits come from the generator's repository, fetched once into .cache/generator/.repo, a
+# repository of its own: this clone's history and refs stay as they are, and later runs work
+# offline. GENERATOR_REPO names another repository to fetch from, such as a fork of rust-edu-cms
+# or a local clone of it.
 set -eu
+
+repo=${GENERATOR_REPO:-https://github.com/rust-edu/rust-edu-cms.git}
 
 fail() {
     printf 'generator.rev:1:1: error: %s\n' "$*" >&2
@@ -19,11 +31,11 @@ case "$#:${1-}" in
     *) fail 'usage: sh scripts/resolve-generator.sh [--check | --check-merged]' ;;
 esac
 
-# Use the repository of the working directory, even when a Git hook, or a script of another
-# repository, has set GIT_DIR or a similar variable for its own repository.
+# Use the repositories named below, even when a Git hook, or a script of another repository, has
+# set GIT_DIR or a similar variable for its own repository.
 unset $(git rev-parse --local-env-vars 2>/dev/null) 2>/dev/null || :
 
-[ -f generator.rev ] || fail 'missing generator.rev; record the full generator release commit'
+[ -f generator.rev ] || fail 'missing generator.rev; record the full commit of a generator release'
 # Compare the original bytes: shell variables lose trailing newlines and cannot hold NUL.
 rev=$(LC_ALL=C tr -cd '0-9a-f' < generator.rev) || fail 'cannot read generator.rev'
 if [ "${#rev}" -ne 40 ] || ! {
@@ -32,149 +44,136 @@ if [ "${#rev}" -ne 40 ] || ! {
     fail 'expected one full 40-character lowercase hexadecimal Git commit'
 fi
 
-in_git() {
-    git rev-parse --git-dir >/dev/null 2>&1
+cache="$(pwd -P)/.cache/generator"
+store=$cache/.repo
+main=refs/remotes/origin/main
+# The locks that this resolver holds, which it removes when it stops, however it stops.
+repo_lock=
+rev_lock=
+stage=
+cleanup() {
+    if [ -n "$repo_lock" ]; then rmdir "$repo_lock" 2>/dev/null || :; fi
+    if [ -n "$rev_lock" ]; then rmdir "$rev_lock" 2>/dev/null || :; fi
+    if [ -n "$stage" ]; then rm -rf "$stage"; fi
 }
-is_shallow() {
-    [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+store_git() {
+    git --git-dir="$store" -c core.hooksPath=/dev/null "$@"
 }
 have_commit() {
-    git cat-file -e "$rev^{commit}" 2>/dev/null
+    [ -d "$store" ] && [ "$(store_git cat-file -t "$rev" 2>/dev/null)" = commit ] \
+        && store_git cat-file -e "$rev^{tree}" 2>/dev/null
 }
-
-# A pinned release must already be on main. Forks that copy only main can fetch it from there,
-# and a squash or rebase merge drops commits that only a pull request's branch contains. A clone
-# of a fork names this repository `upstream` (README.md, Branch workflow), and its fork's main
-# may lag behind, so upstream/main counts too.
-main=refs/remotes/origin/main
-main_refspec=refs/heads/main:$main
-bases="$main refs/remotes/upstream/main"
-# Fail when the history at hand shows that the release is not on main. When it cannot show
-# either, as in a shallow clone, fail too with "strict", note it with "note", and otherwise pass,
-# so that previews work in a shallow clone.
-check_merged() {
-    found=
-    if have_commit; then
-        for base in $bases; do
-            git rev-parse -q --verify "$base^{commit}" >/dev/null 2>&1 || continue
-            # A shallow clone cuts parents but adds none, so a match is reliable even there.
-            status=0
-            git merge-base --is-ancestor "$rev" "$base" 2>/dev/null || status=$?
-            [ "$status" -ne 0 ] || return 0
-            # 1 means that the release is not an ancestor; other statuses are errors, which show nothing.
-            [ "$status" -ne 1 ] || found="${found:+$found or }${base#refs/remotes/}"
-        done
-    fi
-    if [ -n "$found" ] && [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ]; then
-        fail "$rev is not on $found; pin a generator release that is merged into main" \
-            "(if it was merged recently, run git fetch, or sync your fork's main)"
-    fi
-    hint=
-    if ! in_git; then
-        why='outside a Git clone'
-    elif ! have_commit; then
-        why='before this clone has it'
-    elif is_shallow; then
-        why='in a shallow clone'
-        hint="run git fetch --unshallow origin $main_refspec"
-    else
-        why='without origin/main'
-        hint="run git fetch origin $main_refspec"
-    fi
-    case ${1-} in
-        strict) fail "cannot check that $rev is on main $why${hint:+; $hint}" ;;
-        note) note "cannot check that $rev is on main $why; CI does, with make guard-merged" ;;
+# 0 when the cache shows the commit on main, 1 when it shows that it is not, 2 when it cannot tell.
+on_main() {
+    have_commit || return 2
+    store_git rev-parse -q --verify "$main^{commit}" > /dev/null 2>&1 || return 2
+    status=0
+    store_git merge-base --is-ancestor "$rev" "$main" 2>/dev/null || status=$?
+    case $status in
+        0 | 1) return "$status" ;;
+        *) return 2 ;;
     esac
 }
+not_on_main() {
+    fail "$rev is not on main of $repo${1-}; pin a generator release that is merged into its main"
+}
 
-# Fetch the release when this clone lacks it.
-fetch_release() {
-    if git cat-file -e "$rev" 2>/dev/null \
-        && { [ "$(git cat-file -t "$rev" 2>/dev/null)" != commit ] || git cat-file -e "$rev^{tree}" 2>/dev/null; }
-    then
-        return 0
+# One resolver at a time writes to the cache's repository, or installs a commit's workspace. A lock
+# is a directory, which mkdir creates or refuses atomically; limit the wait in case it is stale.
+take_lock() {
+    waited=0
+    until mkdir "$1" 2>/dev/null; do
+        [ "$waited" -lt 120 ] || fail "timed out waiting for $1; if all resolvers have stopped, remove the empty lock directory"
+        sleep 1
+        waited=$((waited + 1))
+    done
+}
+
+# Bring main of the generator's repository into the cache, and the pinned commit if main lacks it:
+# a commit of a pull request, which on_main then rejects. GitHub serves SHA-1 repositories only, so
+# the cache is one too, whatever init.defaultObjectFormat says.
+fetch() {
+    mkdir -p "$cache" || fail "cannot create the cache at $cache"
+    take_lock "$cache/.repo.lock"
+    repo_lock=$cache/.repo.lock
+    if [ "$(store_git rev-parse --is-bare-repository 2>/dev/null)" != true ]; then
+        rm -rf "$store"
+        git -c init.defaultBranch=main init -q --bare --object-format=sha1 "$store" \
+            || fail "cannot create a repository at $store"
     fi
-    if is_shallow; then
-        # Keep the fetched commit reachable so that offline cache validation also survives Git GC.
-        fetch="--depth=1 origin $rev:refs/edu/generator/$rev"
-        lock=shallow.lock
-    else
-        # A full clone stays full. A missing release means origin/main is out of date, and
-        # updating it brings the release together with the history that check_merged reads.
-        fetch="origin +$main_refspec"
-        lock=$main.lock
+    if ! log=$(store_git fetch --no-tags --no-write-fetch-head "$repo" "+refs/heads/main:$main" 2>&1); then
+        printf '%s\n' "$log" >&2
+        fail "cannot fetch main of $repo; check the network, or set GENERATOR_REPO to a clone of rust-edu-cms"
     fi
-    # Git refuses simultaneous writers to the shallow file or to a ref. A peer resolving the
-    # same pin can finish that fetch for us; limit the wait in case the lock is stale.
-    # $fetch is split into its words on purpose; none of them contains a space.
-    if ! fetch_log=$(git fetch --no-tags --no-write-fetch-head $fetch 2>&1); then
-        lock=$(git rev-parse --git-path "$lock")
-        waited=0
-        while [ -f "$lock" ] && [ "$waited" -lt 60 ]; do
-            sleep 1
-            waited=$((waited + 1))
-        done
-        if ! git cat-file -e "$rev" 2>/dev/null; then
-            printf '%s\n' "$fetch_log" >&2
-            fail "cannot fetch $rev from origin; pin a generator release that is merged into main"
-        fi
+    if ! have_commit; then
+        # Keep the commit reachable, so that a Git GC of the cache does not remove it.
+        store_git fetch -q --no-tags --no-write-fetch-head "$repo" "+$rev:refs/edu/generator/$rev" 2>/dev/null || :
     fi
+    rmdir "$repo_lock"
+    repo_lock=
 }
 
 case $mode in
     check)
-        check_merged note
+        status=0
+        on_main || status=$?
+        case $status in
+            0) ;;
+            1) not_on_main ' as the cache last fetched it (make guard-merged fetches it again)' ;;
+            *) note "cannot check that $rev is on main of $repo before the cache has it; CI does, with make guard-merged" ;;
+        esac
         exit 0
         ;;
     merged)
-        if in_git; then
-            fetch_release
-            [ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] || fail "$rev must name a commit"
-        fi
-        check_merged strict
-        exit 0
+        fetch
+        have_commit || fail "cannot fetch $rev from $repo; pin a generator release that is merged into its main"
+        status=0
+        on_main || status=$?
+        case $status in
+            0) exit 0 ;;
+            1) not_on_main ;;
+            *) fail "cannot check that $rev is on main of $repo" ;;
+        esac
         ;;
 esac
+
+have_commit || fetch
+have_commit || fail "cannot fetch $rev from $repo; pin a generator release that is merged into its main"
+status=0
+on_main || status=$?
+if [ "$status" -eq 1 ]; then
+    # The cache's main may be older than the merge of the commit: look again.
+    fetch
+    status=0
+    on_main || status=$?
+    [ "$status" -ne 1 ] || not_on_main
+fi
 
 # The files that the builds read beside crates/: Cargo builds the workspace, and the Docker build
 # copies the two settings files too.
 check_workspace() {
     for file in Cargo.toml Cargo.lock crates/site/Cargo.toml clippy.toml rustfmt.toml; do
-        [ -f "$1/$file" ] || fail "$rev is missing generator/$file"
+        [ -f "$1/$file" ] || fail "$rev is missing $file"
     done
-    sh scripts/check-generator-lock.sh --pinned "$1/Cargo.lock" >/dev/null || fail "$rev has an invalid generator/Cargo.lock"
+    sh scripts/check-generator-lock.sh "$1/Cargo.lock" >/dev/null || fail "$rev has an invalid Cargo.lock"
 }
 
-in_git || fail "cannot read $rev without Git history; clone the repository with git (a ZIP download has none)"
-fetch_release
-[ "$(git cat-file -t "$rev" 2>/dev/null)" = commit ] || fail "$rev must name a commit"
-check_merged
-[ "$(git cat-file -t "$rev:generator" 2>/dev/null)" = tree ] || fail "$rev has no generator/ workspace"
-
-cache="$(pwd -P)/.cache/generator"
 workspace="$cache/$rev"
-lock_dir="$cache/$rev.lock"
-mkdir -p "$cache" || fail "cannot create cache at $cache"
+mkdir -p "$cache" || fail "cannot create the cache at $cache"
 stage=$(mktemp -d "$cache/.extract.XXXXXXXX") || fail "cannot stage the workspace in $cache"
-locked=
-cleanup() {
-    if [ -n "$locked" ]; then rmdir "$lock_dir"; fi
-    rm -rf "$stage"
-}
-trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
 
-# A fresh index contains the object IDs from the release, even if a different release's entire
-# cache was restored here. The checkout's index, sparse patterns and file monitor stay separate.
-# The root .gitattributes is outside generator/, so the release is extracted as committed: Git
-# reads no personal or system attributes file, which could ask for CRLF or another encoding.
-git_dir=$(git rev-parse --absolute-git-dir)
+# A fresh index holds the object IDs of the commit, even if a different commit's entire cache was
+# restored here. The commit is extracted as committed: Git reads no personal or system attributes
+# file, which could ask for CRLF or another encoding.
 cache_git() {
-    GIT_INDEX_FILE="$stage/index" GIT_ATTR_NOSYSTEM=1 git --git-dir="$git_dir" -c core.hooksPath=/dev/null \
+    GIT_INDEX_FILE="$stage/index" GIT_ATTR_NOSYSTEM=1 git --git-dir="$store" -c core.hooksPath=/dev/null \
         -c core.sparseCheckout=false -c core.fsmonitor=false -c core.splitIndex=false \
         -c core.autocrlf=false -c core.eol=lf -c core.attributesFile=/dev/null "$@"
 }
-cache_git --work-tree="$stage" read-tree "$rev:generator" || fail "cannot read generator/ at $rev"
+cache_git --work-tree="$stage" read-tree "$rev^{tree}" || fail "cannot read the tree of $rev"
 unchanged() {
     [ -d "$workspace" ] && [ ! -L "$workspace" ] || return 1
     cache_git --work-tree="$workspace" update-index --really-refresh >/dev/null || return 1
@@ -182,23 +181,18 @@ unchanged() {
     [ -z "$extra" ]
 }
 
-# Only the lock holder inspects or replaces this revision's directory. A resolver that arrives
-# after another build has started sees the installed tree and keeps the build's target/ in place.
-waited=0
-until mkdir "$lock_dir" 2>/dev/null; do
-    [ "$waited" -lt 60 ] || fail "timed out waiting for $lock_dir; if all resolvers have stopped, remove the empty lock directory"
-    sleep 1
-    waited=$((waited + 1))
-done
-locked=1
+# Only the lock holder inspects or replaces this commit's directory. A resolver that arrives after
+# another build has started sees the installed tree and keeps the build's target/ in place.
+take_lock "$cache/$rev.lock"
+rev_lock=$cache/$rev.lock
 if unchanged; then
     check_workspace "$workspace"
 else
     mkdir "$stage/workspace"
-    cache_git --work-tree="$stage/workspace" checkout-index --all || fail "cannot extract generator/ at $rev"
+    cache_git --work-tree="$stage/workspace" checkout-index --all || fail "cannot extract $rev"
     check_workspace "$stage/workspace"
     if [ -e "$workspace" ] || [ -L "$workspace" ]; then
-        note ".cache/generator/$rev differs from generator/ at that commit; extracting it again"
+        note ".cache/generator/$rev differs from that commit; extracting it again"
         mv "$workspace" "$stage/stale" || fail "cannot move the stale workspace at $workspace"
     fi
     mv "$stage/workspace" "$workspace" || fail "cannot install the workspace at $workspace"

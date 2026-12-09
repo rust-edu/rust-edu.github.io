@@ -19,8 +19,7 @@ class PagesTriggerTest < Minitest::Test
   end
 
   def test_edits_that_skip_publication
-    paths = %w[generator/crates/site/src/build.rs generator/README.md docs/editing.md
-               docs/design/plan.md README.md AGENTS.md SECURITY.md LICENSE
+    paths = %w[docs/editing.md docs/design/plan.md README.md AGENTS.md SECURITY.md LICENSE
                .agents/skills/new-news-post/SKILL.md .claude/CLAUDE.md .gemini/settings.json
                .github/workflows/ci.yml .github/pull_request_template.md .github/dependabot.yml
                .github/annotate-errors.sed]
@@ -34,6 +33,6 @@ class PagesTriggerTest < Minitest::Test
                scripts/resolve-generator.sh scripts/check-generator-lock.sh tests/check-feed-ids.sh
                .github/workflows/deploy.yml new-input]
     paths.each { |path| assert publishes?(path), path }
-    assert publishes?("generator/Cargo.lock", "docs/guide.md", "generator.rev")
+    assert publishes?("docs/guide.md", "generator.rev")
   end
 end

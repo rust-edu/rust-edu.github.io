@@ -1,8 +1,8 @@
 # The generator's toolchain, the same on laptops and in CI. Every build takes the generator
-# workspace as a build context named `generator`, which the Makefile passes:
-#   the release in generator.rev, for the website:  --build-context generator="$(sh scripts/resolve-generator.sh)"
-#   the working tree, for generator changes:        --build-context generator=generator
-# `make ci` checks both, `make preview` and `make site` build the site, and `make serve-docker`
+# workspace, the commit of rust-edu/rust-edu-cms that generator.rev pins, as a build context named
+# `generator`, which the Makefile passes:
+#   --build-context generator="$(sh scripts/resolve-generator.sh)"
+# `make ci` checks the site, `make preview` and `make site` build it, and `make serve-docker`
 # previews it with Compose.
 # The tag names the Rust version of rust-toolchain.toml (CI fails when they differ); the digest
 # pins the image, since tags are re-pushed. Dependabot bumps the tag, the digest and
@@ -39,14 +39,6 @@ COPY tests/check-feed-ids.sh tests/check-feed-ids.sh
 RUN --network=none sh tests/check-feed-ids.sh /usr/local/bin/edu
 RUN --network=none edu build && mv public /tmp/first \
     && edu build && diff -r /tmp/first public
-
-# The working tree's format, lints and tests, after the website check above. A pinned release does
-# not run them: a lint of a newer Rust must not stop pages from publishing.
-FROM check AS generator-check
-WORKDIR /src/generator
-RUN --network=none cargo fmt --all --check
-RUN --network=none cargo clippy --workspace --all-targets --locked --offline -- -D warnings
-RUN --network=none cargo test --workspace --locked --offline
 
 # The live site, which deploy.yml publishes, at the address that GitHub Pages gives, or else at the
 # base_url of site.yaml; `make site` writes it into site/.
