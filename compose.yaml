@@ -1,9 +1,7 @@
 # A preview of the site at http://127.0.0.1:1111, drafts too, built again after each change:
-#   make serve-docker
-# It runs `docker compose up --build` with GENERATOR_CONTEXT set to the generator release in
-# generator.rev, the rust-edu-cms workspace that scripts/resolve-generator.sh prints. A plain
-# `docker compose up` always requests a build, so even a cached image goes through the
-# Dockerfile's generator check. Commands such as `docker compose down` need no generator.
+#   make serve
+# or `docker compose up --build`. The `serve` stage of the Dockerfile runs edu-cms from the release
+# image that the Dockerfile pins, the one that builds the live site, so the pin stays in one place.
 # Ctrl-C stops it. The server reads the files of the site, mounted read-only, and writes nothing.
 services:
   site:
@@ -11,8 +9,6 @@ services:
     build:
       context: .
       target: serve
-      additional_contexts:
-        generator: "${GENERATOR_CONTEXT:-}"
     init: true
     ports:
       - "127.0.0.1:1111:1111"

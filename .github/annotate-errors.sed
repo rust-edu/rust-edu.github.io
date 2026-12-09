@@ -1,4 +1,4 @@
-# The filter of ci.yml that writes each error of the guards and of `edu check`,
+# The filter of ci.yml that writes each error of the guards and of `edu-cms check`,
 # `file:line:col: error: …`, also as an annotation, which GitHub shows on that line of the pull
 # request. Run with `sed -u -E -f`: `-u` writes each line as it comes, and `-E` allows `+` and
 # `( )` in the patterns. For example, this line of the build stays in the log as it is:

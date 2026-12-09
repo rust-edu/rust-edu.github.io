@@ -1,8 +1,6 @@
-# An allowlist: the build sees only what the Dockerfile copies, never .git, target/ or public/.
-# The generator is not here: each build passes the release in generator.rev, a commit of
-# rust-edu/rust-edu-cms, as the `generator` build context.
+# An allowlist: the build sees only what the Dockerfile copies, never .git or public/. The
+# generator is not here either: it comes from the edu-cms image that the Dockerfile pins.
 *
-!rust-toolchain.toml
 !tests/check-feed-ids.sh
 !content
 !layouts

@@ -4,7 +4,7 @@ set -eu
 fork=https://example.github.io/rust-edu
 work=$(mktemp -d "${TMPDIR:-/tmp}/edu-feed.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-cp -R content layouts static site.yaml urls.yaml rust-toolchain.toml "$work/"
+cp -R content layouts static site.yaml urls.yaml "$work/"
 cd "$work"
 "$@" build --drafts --base-url "$fork/"
 

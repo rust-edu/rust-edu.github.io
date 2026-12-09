@@ -2,7 +2,7 @@
 # site moved to its own generator (Plan 0002 in docs/design/ of rust-edu/rust-edu-cms), the news feeds,
 # and the addresses that redirect elsewhere.
 #
-# `edu check` stops when an address under `keep` is no longer a page or file of the live site; a
+# `edu-cms check` stops when an address under `keep` is no longer a page or file of the live site; a
 # page address may end with `#` and an id of that page. When a page moves on purpose, move its old
 # address to `redirects` (with `to` set to the new `/path/` or `https://` address), or delete its
 # line here on purpose.

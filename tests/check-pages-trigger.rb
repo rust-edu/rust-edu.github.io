@@ -29,10 +29,9 @@ class PagesTriggerTest < Minitest::Test
 
   def test_site_build_inputs_and_mixed_pushes
     paths = %w[content/news/post.md layouts/page.html static/CNAME site.yaml urls.yaml
-               generator.rev Makefile Dockerfile .dockerignore rust-toolchain.toml
-               scripts/resolve-generator.sh scripts/check-generator-lock.sh tests/check-feed-ids.sh
+               Makefile Dockerfile .dockerignore scripts/check-edu-cms-pin.sh tests/check-feed-ids.sh
                .github/workflows/deploy.yml new-input]
     paths.each { |path| assert publishes?(path), path }
-    assert publishes?("docs/guide.md", "generator.rev")
+    assert publishes?("docs/guide.md", "Dockerfile")
   end
 end

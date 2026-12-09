@@ -1,66 +1,52 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
-.PHONY: check check-site check-candidate test-generator-pin test-compose-pin test-pages-trigger guards guard-rev guard-merged guard-live guard-rust
-.PHONY: resolve-generator build serve serve-candidate serve-docker ci ci-site preview site
-.PHONY: guard-rust-cooldown test-rust-cooldown
+.PHONY: check check-site build serve guards guard-pin guard-release guard-live
+.PHONY: ci ci-site preview site test-pin test-pages-trigger
 
-# The generator lives in rust-edu/rust-edu-cms; generator.rev pins the commit of it that builds the
-# site, which scripts/resolve-generator.sh fetches into .cache/generator/<commit>/. Use absolute
-# paths because the feed check runs edu from a temporary site. Each workspace builds into its own
-# target/, even when CARGO_TARGET_DIR names a shared one, so that two releases never replace each
-# other's binary.
-CARGO_RUN = cargo run --locked --offline -p edu-site --manifest-path
-RESOLVE_PIN = workspace=$$(sh scripts/resolve-generator.sh)
-PINNED_EDU = $(CARGO_RUN) "$$workspace/Cargo.toml" --target-dir "$$workspace/target" --
-# A checkout of rust-edu-cms with changes of your own, for `make check-candidate CANDIDATE=../rust-edu-cms`.
-CANDIDATE ?=
-CANDIDATE_DIR = $(abspath $(CANDIDATE))
-CANDIDATE_EDU = $(CARGO_RUN) "$(CANDIDATE_DIR)/Cargo.toml" --target-dir "$(CANDIDATE_DIR)/target" --
-NEED_CANDIDATE = @test -n "$(CANDIDATE)" && test -f "$(CANDIDATE_DIR)/Cargo.toml" || { \
-    echo 'error: give CANDIDATE=DIR, a checkout of https://github.com/rust-edu/rust-edu-cms, such as CANDIDATE=../rust-edu-cms' >&2; exit 1; }
+# The generator, edu-cms, runs from the image of a rust-edu-cms release that the Dockerfile pins,
+# the one that builds the live site: Docker runs it on Linux and on macOS alike. To run another
+# edu-cms instead, such as a release binary or a build of a rust-edu-cms checkout, name it:
+#   make check-site EDU_CMS=../rust-edu-cms/target/debug/edu-cms
+EDU_CMS ?=
+# The feed check runs edu-cms from a copy of the site, so a relative path becomes absolute.
+EDU_CMS_RUN = $(if $(findstring /,$(EDU_CMS)),$(abspath $(EDU_CMS)),$(EDU_CMS))
+# The pinned image, read from the Dockerfile, whose line `make guards` checks.
+EDU_CMS_IMAGE = $(shell sed -n 's/^FROM \(ghcr\.io\/rust-edu\/edu-cms:[^ ]*\) AS edu-cms$$/\1/p' Dockerfile)
+# edu-cms in that image, on this folder, which it sees as /site, writing files as you, offline.
+DOCKER_EDU_CMS = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/site" $(EDU_CMS_IMAGE)
 # BASE_URL counts only when it is given on the command line, as in `make build BASE_URL=…`, so a
 # shell variable of that common name cannot change the links of a build.
 BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
-# Docker builds take the generator workspace as a build context; see the Dockerfile.
-PINNED_CONTEXT = --build-context generator="$$workspace"
 
-check: guards check-site test-generator-pin test-pages-trigger test-rust-cooldown ## Check the website with its pinned generator, and the scripts that select it
+check: guards check-site test-pin test-pages-trigger ## Check the pin, the website with the pinned edu-cms, and the scripts
 
-check-site: ## Check the website and its fork feed URLs with the pinned generator
-	@$(RESOLVE_PIN) && $(PINNED_EDU) check && sh tests/check-feed-ids.sh $(PINNED_EDU)
+check-site: ## Check the website, its fork feed URLs and, in Docker, two builds that must be the same
+ifeq ($(EDU_CMS),)
+	docker build --target check --output type=cacheonly .
+else
+	$(EDU_CMS_RUN) check
+	sh tests/check-feed-ids.sh $(EDU_CMS_RUN)
+endif
 
-check-candidate: ## Check the website and its fork feed URLs with the generator in CANDIDATE
-	$(NEED_CANDIDATE)
-	$(CANDIDATE_EDU) check
-	sh tests/check-feed-ids.sh $(CANDIDATE_EDU)
+build: ## Build the live site into public/ with the pinned edu-cms
+	$(if $(EDU_CMS),$(EDU_CMS_RUN),$(DOCKER_EDU_CMS)) build \
+	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--base-url "$$BASE_URL"})
 
-test-generator-pin: ## Exercise pin resolution against a fixture generator repository
-	sh tests/check-generator-pin.sh
+serve: ## Preview the website and its drafts at http://127.0.0.1:1111 with the pinned edu-cms
+ifeq ($(EDU_CMS),)
+	docker compose up --build
+else
+	$(EDU_CMS_RUN) serve --drafts
+endif
 
-test-compose-pin: ## Verify that a cached preview image still requires the pin to start
-	sh tests/check-compose-pin.sh
+guards: guard-pin guard-live ## Check the pin of edu-cms and the live stage, offline
 
-test-pages-trigger: ## Exercise the paths whose pushes to main publish the site
-	ruby tests/check-pages-trigger.rb
+guard-pin:
+	@sh scripts/check-edu-cms-pin.sh
 
-test-rust-cooldown: ## Exercise the cooldown without contacting either registry
-	ruby tests/check-rust-cooldown.rb
-
-guard-rust-cooldown: ## Check the age of Rust pins changed since the PR base (locally, origin/main)
-	ruby scripts/check-rust-cooldown.rb
-
-guards: guard-rev guard-live guard-rust ## Check the pin, the live stage and the toolchain
-
-# The pin's format, and that its release is on main of rust-edu-cms as far as the cache shows,
-# offline; guard-merged fetches that main.
-guard-rev:
-	@sh scripts/resolve-generator.sh --check
-
-guard-merged:
-	@sh scripts/resolve-generator.sh --check-merged
-
-resolve-generator: ## Print the absolute path to the pinned workspace
-	@sh scripts/resolve-generator.sh
+# The image is the one that its release of rust-edu-cms published; this fetches the release.
+guard-release:
+	@sh scripts/check-edu-cms-pin.sh --release
 
 # The live site is built on the checks. The line must be exactly this one.
 guard-live:
@@ -70,40 +56,22 @@ guard-live:
 	  exit 1; \
 	fi
 
-# The Dockerfile and rust-toolchain.toml name the same Rust.
-guard-rust:
-	@image=$$(sed -n 's/^FROM rust:\([0-9.]*\)-.*/\1/p' Dockerfile); \
-	channel=$$(sed -n 's/^channel = "\([0-9.]*\)"$$/\1/p' rust-toolchain.toml); \
-	echo "Dockerfile: rust:$$image; rust-toolchain.toml: $$channel"; \
-	if [ -z "$$image" ] || [ "$$image" != "$$channel" ]; then \
-	  line=$$(grep -n '^FROM rust:' Dockerfile | head -n 1 | cut -d: -f1); \
-	  echo "Dockerfile:$${line:-1}:1: error: the FROM tag names Rust $${image:-?} and rust-toolchain.toml names $${channel:-?}; bump both together" >&2; \
-	  exit 1; \
-	fi
+test-pin: ## Exercise the pin check against fixtures, offline
+	sh tests/check-edu-cms-pin.sh
+
+test-pages-trigger: ## Exercise the paths whose pushes to main publish the site
+	ruby tests/check-pages-trigger.rb
 
 # CI runs `ci-site`; `ci` adds the Pages trigger test. The images of the checks are not kept: no
 # command uses them, and their layers stay in the cache.
 ci: test-pages-trigger ci-site ## Run every check of CI: the Pages trigger test, then the site check in Docker
 
-ci-site: guards guard-merged resolve-generator test-generator-pin test-compose-pin ## CI's site check: the guards and pin tests, then the website with the pinned generator in Docker
-	$(RESOLVE_PIN) && docker build --target check $(PINNED_CONTEXT) --output type=cacheonly .
+ci-site: guards guard-release test-pin ## CI's site check: the guards, the release of the pin, then the website in Docker
+	docker build --target check --output type=cacheonly .
 
-preview: ## Build the site with its drafts into preview/ with the pinned generator, as CI does for each pull request
-	$(RESOLVE_PIN) && docker build --target preview $(PINNED_CONTEXT) -o preview .
+preview: ## Build the site with its drafts into preview/, as CI does for each pull request
+	docker build --target preview -o preview .
 
-site: ## Build the live site into site/ with the pinned generator, as deploy.yml does for GitHub Pages
-	$(RESOLVE_PIN) && docker build --target site $(PINNED_CONTEXT) \
+site: ## Build the live site into site/, as deploy.yml does for GitHub Pages
+	docker build --target site \
 	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) -o site .
-
-build: ## Build the live site into public/ with the pinned generator
-	@$(RESOLVE_PIN) && $(PINNED_EDU) build $(if $(BASE_URL_GIVEN),$${BASE_URL:+--base-url "$$BASE_URL"})
-
-serve: ## Preview the website with its pinned generator and drafts
-	@$(RESOLVE_PIN) && $(PINNED_EDU) serve --drafts
-
-serve-candidate: ## Preview the website and drafts with the generator in CANDIDATE
-	$(NEED_CANDIDATE)
-	$(CANDIDATE_EDU) serve --drafts
-
-serve-docker: ## Preview the website and drafts in Docker Compose with the pinned generator
-	@$(RESOLVE_PIN) && GENERATOR_CONTEXT="$$workspace" docker compose up --build
