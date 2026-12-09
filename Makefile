@@ -1,7 +1,7 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
 .PHONY: check check-site build serve guards guard-pin guard-release guard-live
-.PHONY: ci ci-site preview site test-pin test-pages-trigger
+.PHONY: ci ci-site preview site test-pin test-release
 
 # The generator, edu-cms, runs from the image of a rust-edu-cms release that the Dockerfile pins,
 # the one that builds the live site: Docker runs it on Linux and on macOS alike. To run another
@@ -17,15 +17,20 @@ DOCKER_EDU_CMS = docker run --rm --network none --user "$$(id -u):$$(id -g)" -v 
 # BASE_URL counts only when it is given on the command line, as in `make build BASE_URL=…`, so a
 # shell variable of that common name cannot change the links of a build.
 BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
+# The same for the settings of a release, which only the release workflow gives to `make site`:
+# RELEASE_VERSION, RELEASE_COMMIT, RELEASE_DATE and RELEASE_REPOSITORY.
+RELEASE_ARGS = $(foreach name,RELEASE_VERSION RELEASE_COMMIT RELEASE_DATE RELEASE_REPOSITORY,\
+  $(if $(filter command line,$(origin $(name))),--build-arg $(name)="$$$(name)"))
 
-check: guards check-site test-pin test-pages-trigger ## Check the pin, the website with the pinned edu-cms, and the scripts
+check: guards check-site test-pin test-release ## Check the pin, the website with the pinned edu-cms, and the scripts
 
-check-site: ## Check the website, its fork feed URLs and, in Docker, two builds that must be the same
+check-site: ## Check the website, its fork feed URLs, a release's footer and, in Docker, two builds that must be the same
 ifeq ($(EDU_CMS),)
 	docker build --target check --output type=cacheonly .
 else
 	$(EDU_CMS_RUN) check
 	sh tests/check-feed-ids.sh $(EDU_CMS_RUN)
+	sh tests/check-release-footer.sh $(EDU_CMS_RUN)
 endif
 
 build: ## Build the live site into public/ with the pinned edu-cms
@@ -59,19 +64,19 @@ guard-live:
 test-pin: ## Exercise the pin check against fixtures, offline
 	sh tests/check-edu-cms-pin.sh
 
-test-pages-trigger: ## Exercise the paths whose pushes to main publish the site
-	ruby tests/check-pages-trigger.rb
+test-release: ## Exercise the release scripts against a Git repository of test tags, offline
+	sh tests/check-release.sh
 
-# CI runs `ci-site`; `ci` adds the Pages trigger test. The images of the checks are not kept: no
-# command uses them, and their layers stay in the cache.
-ci: test-pages-trigger ci-site ## Run every check of CI: the Pages trigger test, then the site check in Docker
+# CI runs `ci`. The images of the checks are not kept: no command uses them, and their layers stay
+# in the cache.
+ci: ci-site ## Run every check of CI
 
-ci-site: guards guard-release test-pin ## CI's site check: the guards, the release of the pin, then the website in Docker
+ci-site: guards guard-release test-pin test-release ## CI's site check: the guards, the release of the pin, the scripts, then the website in Docker
 	docker build --target check --output type=cacheonly .
 
 preview: ## Build the site with its drafts into preview/, as CI does for each pull request
 	docker build --target preview -o preview .
 
-site: ## Build the live site into site/, as deploy.yml does for GitHub Pages
+site: ## Build the live site into site/, as the release workflow does for GitHub Pages
 	docker build --target site \
-	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) -o site .
+	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) $(RELEASE_ARGS) -o site .

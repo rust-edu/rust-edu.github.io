@@ -31,7 +31,8 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 - `Dockerfile`: the generator pin, `FROM ghcr.io/rust-edu/edu-cms:<version>@sha256:<digest> AS edu-cms`, which every
   website check, build and preview uses, including the Pages deploy, then the stages that check and build the site.
   `compose.yaml`: the preview, from the `serve` stage.
-- `scripts/check-edu-cms-pin.sh`: the pin check; `tests/`: its test, the feed ID check and the Pages trigger test.
+- `scripts/`: the pin check (`check-edu-cms-pin.sh`) and the release scripts (`release-version.sh`, `release-settings.sh`);
+  `tests/`: their tests, the feed ID check and the release footer check.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
 - `public/`, `site/`, `preview/`: Build outputs, ignored by git. **Never edit them.**
@@ -39,13 +40,13 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 ## Commands and workflow
 
 - `make check` from the repository root runs the guards, the website check in Docker with the pinned `edu-cms`, and
-  the tests of the pin check and the Pages trigger. **Must pass before a change is done.** It needs Docker and Ruby.
+  the tests of the pin check and the release scripts. **Must pass before a change is done.** It needs Docker.
 - `make guards` validates, offline, that `Dockerfile` has exactly one `FROM` line of `ghcr.io/rust-edu/edu-cms`, with
   a release version tag and a `sha256` digest, and `FROM check AS live`. `make guard-release`, which `make ci-site`
   and the Pages deploy run, fetches the `image-digest.txt` of that release of rust-edu-cms and fails unless it names
   the pinned digest.
-- CI runs on every PR: the Pages trigger test, `make ci-site` (guards, `make guard-release`, the pin test, then the
-  website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft artifact). The
+- CI runs on every PR: `make ci-site` (guards, `make guard-release`, the script tests, then the website check in
+  Docker with the fork feed IDs, a sample release footer and a reproducibility diff of two builds) and `make preview` (the draft artifact). The
   required `generator` job passes only if that check passed. `make ci` runs it all locally.
 - `make check-site`, `make build`, `make serve`, `make preview` and `make site` run the pinned image in Docker, on
   Linux and macOS alike. `make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another
@@ -108,8 +109,10 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 
 ## Build and deploy
 
-- Pages publishes on website and build changes to `main`, including a change of the generator pin in
-  `Dockerfile`. Documentation-only pushes skip deployment. Manual runs use the Pages base URL. Exercise the push filters with `make test-pages-trigger`.
+- Only a release publishes: `.github/workflows/release.yml`, run by hand from `main` with a version above the last
+  `v*` tag (MAJOR.MINOR.PATCH, from 1.0.0), builds the head of `main` with `site.release` (version, commit, day,
+  links) appended to `site.yaml` by `scripts/release-settings.sh`, deploys it to Pages, then creates the GitHub
+  Release and its tag. Merging into `main` deploys nothing. Never create `v*` tags or releases by hand.
 
 - Keep `FROM check AS live` in `Dockerfile`.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.

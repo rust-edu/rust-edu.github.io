@@ -27,8 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test the paths that publish
-        run: make test-pages-trigger
       - name: Check the guards and the website in Docker
         # .github/annotate-errors.sed also writes each `file:line:col: error: …` as an annotation,
         # which GitHub shows on that line of the pull request. A pipe ends with the result of its

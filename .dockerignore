@@ -1,7 +1,9 @@
 # An allowlist: the build sees only what the Dockerfile copies, never .git or public/. The
 # generator is not here either: it comes from the edu-cms image that the Dockerfile pins.
 *
+!scripts/release-settings.sh
 !tests/check-feed-ids.sh
+!tests/check-release-footer.sh
 !content
 !layouts
 !site.yaml

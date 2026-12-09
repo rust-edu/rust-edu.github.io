@@ -6,25 +6,36 @@
 # one that the release published, and Dependabot proposes each new release, tag and digest together.
 FROM ghcr.io/rust-edu/edu-cms:0.2.0@sha256:73808171f7912227cdc4fd69967c91076a431edd63824cc31925c683478b7556 AS edu-cms
 
-# Check every page, then build the site twice to see that both builds are the same. Editing a page
-# reuses the image above.
+# Check every page, the footer of a release and a fork's feed IDs, then build the site twice to see
+# that both builds are the same. Editing a page reuses the image above.
 FROM edu-cms AS check
 COPY site.yaml urls.yaml ./
 COPY layouts/ layouts/
 COPY static/ static/
 COPY content/ content/
 RUN --network=none edu-cms check
-COPY tests/check-feed-ids.sh tests/check-feed-ids.sh
+COPY scripts/release-settings.sh scripts/
+COPY tests/check-feed-ids.sh tests/check-release-footer.sh tests/
 RUN --network=none sh tests/check-feed-ids.sh edu-cms
+RUN --network=none sh tests/check-release-footer.sh edu-cms
 RUN --network=none edu-cms build && mv public /tmp/first \
     && edu-cms build && diff -r /tmp/first public
 
-# The live site, which deploy.yml publishes, at the address that GitHub Pages gives, or else at the
-# base_url of site.yaml; `make site` writes it into site/.
+# The live site, which the release workflow publishes, at the address that GitHub Pages gives, or
+# else at the base_url of site.yaml; `make site` writes it into site/. A release passes its version,
+# commit, day and repository, which the footer of every page shows; other builds show no release.
 FROM check AS live
 ARG BASE_URL
-RUN --network=none if [ -n "$BASE_URL" ]; then edu-cms build --base-url "$BASE_URL"; \
-    else edu-cms build; fi
+ARG RELEASE_VERSION
+ARG RELEASE_COMMIT
+ARG RELEASE_DATE
+ARG RELEASE_REPOSITORY
+RUN --network=none set -e; \
+    if [ -n "$RELEASE_VERSION$RELEASE_COMMIT$RELEASE_DATE$RELEASE_REPOSITORY" ]; then \
+        sh scripts/release-settings.sh "$RELEASE_VERSION" "$RELEASE_COMMIT" "$RELEASE_DATE" \
+            "$RELEASE_REPOSITORY" >> site.yaml; \
+    fi; \
+    if [ -n "$BASE_URL" ]; then edu-cms build --base-url "$BASE_URL"; else edu-cms build; fi
 FROM scratch AS site
 COPY --from=live /site/public /
 

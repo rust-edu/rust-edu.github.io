@@ -3,8 +3,8 @@
 For anyone who writes or changes a page of the site. To write a news post, [new-post.md](new-post.md) is the short
 way; to run, check or deploy the site, see the [README](../README.md).
 
-Every page of the site is one Markdown file under `content/`. A change merged into `main` is live a few minutes
-later; no HTML, templates or tools are needed for content.
+Every page of the site is one Markdown file under `content/`. A change merged into `main` goes live with the next
+[release](../README.md#release-and-deploy) of the site; no HTML, templates or tools are needed for content.
 
 ## Where each page lives
 

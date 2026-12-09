@@ -1,5 +1,5 @@
 # Rust-edu
-[![Deploy](https://github.com/rust-edu/rust-edu.github.io/actions/workflows/deploy.yml/badge.svg)](https://github.com/rust-edu/rust-edu.github.io/actions/workflows/deploy.yml)
+[![Release](https://img.shields.io/github/v/release/rust-edu/rust-edu.github.io?label=release&color=f74c00)](https://github.com/rust-edu/rust-edu.github.io/releases/latest)
 [![Zulip](https://img.shields.io/badge/chat-on%20Zulip-9146FF?logo=zulip&logoColor=white)](https://rust-edu.zulip.cs.pdx.edu/)
 
 
@@ -15,11 +15,11 @@ layouts and styles, and pins the release of the generator that builds them, as a
 |---|---|
 | Write a news post, the site's blog | [docs/new-post.md](docs/new-post.md) |
 | Change another page, or add a resource | [docs/editing.md](docs/editing.md) |
-| Run, check, preview or deploy the site | this file |
+| Run, check, preview or release the site | this file |
 | Understand or change the generator | [generator guide](https://github.com/rust-edu/rust-edu-cms/blob/main/docs/generator.md), in rust-edu-cms |
 | Look up why the site is built this way | [docs/design/](docs/design/README.md): plans and research notes, a record and not a guide |
 
-To report a suspected vulnerability in the site or its deployment workflow, see the [security policy](SECURITY.md).
+To report a suspected vulnerability in the site or its release workflow, see the [security policy](SECURITY.md).
 
 ## 🚀 Setting Up on Local Machine
 To contribute or run this website locally, follow the steps below.
@@ -28,7 +28,7 @@ To change only the content, see [docs/editing.md](docs/editing.md): every page i
 
 ### ✅ Requirements
 - [Docker](https://docs.docker.com/get-started/get-docker/) with Compose: Docker Desktop on macOS, or Docker Engine
-  on Linux. It runs the generator from the image that CI and the deploy use, so there is nothing else to install.
+  on Linux. It runs the generator from the image that CI and the releases use, so there is nothing else to install.
 - Git and `make`
 
 ## 📦 Installation Steps
@@ -84,24 +84,24 @@ history on 2026-12-09. Each release publishes the image `ghcr.io/rust-edu/edu-cm
 which Docker also runs on macOS, and static Linux binaries. To install `edu-cms`, use its library from another
 project or change it, see the [generator README](https://github.com/rust-edu/rust-edu-cms/blob/main/README.md).
 
-## 🔧 Checking and Deploying
+## 🔧 Checking and Releasing
 
 ### Check locally
 Run these commands from the website repository root so `edu-cms` reads this site's content and layouts. They run
-the pinned generator in Docker. The tests of `make check` also need Ruby, which macOS includes.
+the pinned generator in Docker.
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the guards, the site check, and the tests of the pin check and the Pages trigger. Run it before proposing a change. |
-| `make check-site` | Checks pages, links and fork feed URLs, and builds the site twice to see that both builds are the same. |
+| `make check` | Runs the guards, the site check, and the tests of the pin check and the release scripts. Run it before proposing a change. |
+| `make check-site` | Checks pages, links, fork feed URLs and the footer of a release, and builds the site twice to see that both builds are the same. |
 | `make build` | Builds the site into `public/`. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts at <http://127.0.0.1:1111> with Docker Compose. |
 | `make guards` | Checks the form of the generator pin and the live Docker stage, offline. |
 | `make guard-release` | Checks that the pinned image is the one that its release of rust-edu-cms published. It fetches the release. |
-| `make ci` | Runs every check of CI: the Pages trigger test and `make ci-site`. |
-| `make ci-site` | CI's site check: the guards, `make guard-release` and the test of the pin check, then the site check. |
+| `make ci` | Runs every check of CI, `make ci-site`. |
+| `make ci-site` | CI's site check: the guards, `make guard-release` and the tests of the scripts, then the site check. |
 | `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. |
-| `make site` | Builds the live site into `site/`, as the deploy does. |
+| `make site` | Builds the live site into `site/`, as a release does. A release adds `RELEASE_VERSION`, `RELEASE_COMMIT`, `RELEASE_DATE` and `RELEASE_REPOSITORY`, which put it in the footer. |
 
 `make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another `edu-cms` without Docker: an
 installed release, or a build of a rust-edu-cms checkout with changes of your own, as in
@@ -121,10 +121,10 @@ choose when a generator change starts affecting how posts render. The first `FRO
 FROM ghcr.io/rust-edu/edu-cms:0.2.0@sha256:73808171… AS edu-cms
 ```
 
-Every check, preview and build uses it: the Make targets, Compose, CI and the deploy. The tag says which release it
+Every check, preview and build uses it: the Make targets, Compose, CI and the releases. The tag says which release it
 is; the digest fixes the image itself, since a tag can be pushed again. The image holds a static Linux `edu-cms` for
 x86-64 and ARM64, and Docker picks the one for the computer, including a Mac with Docker Desktop. Once the image is
-pulled, builds work offline. `make guards` checks the form of the line. CI and the deploy also run
+pulled, builds work offline. `make guards` checks the form of the line. CI and the releases also run
 `make guard-release`, which fetches `image-digest.txt` from that release of rust-edu-cms and fails unless it names
 the same image: rust-edu-cms publishes an image only for a tag on its `main` whose checks passed, including a check
 of this website with that image.
@@ -154,13 +154,25 @@ links start at the top of a site, so serve the unpacked folder at the root of an
 `python3 -m http.server -d site-preview 1111`, rather than opening its files. `make preview` writes the same site
 into `preview/`.
 
-### Deploy
-`.github/workflows/deploy.yml` runs when a push to `main` changes a website input, the generator pin or build tooling.
-Pushes confined to contributor docs or the listed PR configuration files skip publication. The workflow checks that
-the pinned image is a release, builds the site in Docker with it and publishes it with GitHub's own Pages actions, at the address that Pages gives the site, which the build
-takes as `--base-url`. It needs *Settings → Pages → Source* set to *GitHub Actions*; a fork with that setting gets the
-site at its own Pages address. *Actions → Deploy to GitHub Pages → Run workflow* runs it again by hand. Locally, `make site` writes the
-same site, for rust-edu.org, into `site/`.
+### Release and deploy
+Only a release changes rust-edu.org: merging into `main` publishes nothing by itself. Releases are numbered
+MAJOR.MINOR.PATCH from 1.0.0: raise PATCH for fixes and posts, MINOR for new pages or features, and MAJOR for a
+redesign or a change of addresses.
+
+1. Open *Actions → Release → Run workflow*, keep `main`, and enter the next version, such as `1.1.0`. It must be
+   above every earlier release.
+2. `.github/workflows/release.yml` checks the version and the generator pin, then checks and builds the head of
+   `main` in Docker with the release's version, short commit and day in the footer of every page.
+3. It publishes that site with GitHub's own Pages actions, at the address that Pages gives the site, which the build
+   takes as `--base-url`, and then creates the GitHub Release `v1.1.0` at that commit, with notes of the pull
+   requests since the last release and the site as `rust-edu.org-1.1.0.tar.gz` with its `SHA256SUMS`. The footer
+   links to that release and to the commit.
+
+A run that fails creates no tag; run it again with the same version once the cause is fixed. To roll back, release
+a new version from a `main` with the change reverted. The workflow needs *Settings → Pages → Source* set to
+*GitHub Actions*, and the `github-pages` environment takes deployments from `main` only; a fork with that setting
+gets the site at its own Pages address. Locally, `make site` writes the same site, without the footer's release,
+into `site/`.
 
 ### Branch workflow
 
@@ -181,18 +193,18 @@ finished branch to your fork. You can also use GitHub's editor to create a branc
 Commit the change, run `make check` locally, then push the branch and open a pull request targeting `main`.
 Use the [pull request template](.github/pull_request_template.md). If another change lands first, choose
 **Update branch** on the PR or merge the latest upstream `main` into your branch and push it. Once the work is
-complete and the required `generator` check passes on the up-to-date branch, merge the PR into `main`. Pages deploys when the merge changes the website or its build.
+complete and the required `generator` check passes on the up-to-date branch, merge the PR into `main`. The change goes live with the next [release](#release-and-deploy).
 
 ### Build safeguards
 
 - `FROM check AS live` in the `Dockerfile` builds the live site on the stage that ran the checks, which is what
-  stops a bad push from publishing. Keep it; the guards fail when it changes.
+  stops a release of a broken site. Keep it; the guards fail when it changes.
 - The generator reaches the site only as the `edu-cms` image of a rust-edu-cms release, pinned by tag and digest.
   `make guards` checks the form of that line and `make guard-release` that the release published the image. Change
   the pin in a pull request of its own.
 - `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
   Windows does by default. The scripts, the guards and the builds read the files byte by byte.
-- CI checks the Pages trigger on every pull request, then runs `make ci-site` and `make preview`. The required
+- CI runs `make ci-site` and `make preview` on every pull request. The required
   `generator` status, named when the generator still lived here, passes only when that check passed. `ci.yml` adds
   only what belongs to GitHub: when the checks run, what they may read, the errors shown on the lines of a pull
   request, and the preview as a download. Put a new check in the `Makefile`, so that it runs on a laptop too.

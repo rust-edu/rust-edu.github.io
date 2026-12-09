@@ -1,0 +1,125 @@
+name: Release
+run-name: Release v${{ inputs.version }}
+
+# The only way rust-edu.org changes. Run it from main under Actions → Release → Run workflow, with
+# the next version, such as 1.1.0. It checks and builds the head of main in Docker, with the
+# release's version and commit in the footer of every page, publishes that site with GitHub Pages,
+# at the address that Pages gives (rust-edu.org, or a fork's Pages site), and then creates the
+# GitHub Release v<version> at that commit, with the site as an archive. It needs Settings → Pages
+# → Source set to "GitHub Actions".
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version of the release, above the last one, such as 1.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One release, and so one deploy, at a time, and none stopped halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The github-pages environment takes deployments from main only.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      VERSION: ${{ inputs.version }}
+      # Docker writes the build line by line, which is the form that the filter reads.
+      BUILDKIT_PROGRESS: plain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Every tag, to compare the version with the releases before it.
+          fetch-depth: 0
+      - name: Check the version against the earlier releases
+        id: version
+        run: echo "tag=$(sh scripts/release-version.sh "$VERSION")" >> "$GITHUB_OUTPUT"
+      - name: Verify that the pinned edu-cms image is a release of rust-edu-cms
+        run: make guard-release
+      - name: Ask Pages for the address of the site
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Check and build the site in Docker, with the release in its footer
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -o pipefail
+          make site BASE_URL="$BASE_URL" RELEASE_VERSION="$VERSION" RELEASE_COMMIT="$GITHUB_SHA" \
+            RELEASE_DATE="$(date -u +%F)" RELEASE_REPOSITORY="$REPOSITORY" 2>&1 |
+            sed -u -E -f .github/annotate-errors.sed
+      # Sorted names, fixed owners and the commit's time make the same archive of the same site.
+      - name: Package the site for the release
+        run: |
+          archive="rust-edu.org-$VERSION.tar.gz"
+          mkdir dist
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
+            -C site -cf - . | gzip -9n > "dist/$archive"
+          (cd dist && sha256sum "$archive" > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Hand the site to Pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the site
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Last, so that a release names only a site that is live. A failed run leaves no tag: run it
+  # again with the same version.
+  publish:
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Create the release and its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          URL: ${{ needs.deploy.outputs.url }}
+        run: |
+          printf '%s\n\n%s\n' \
+            "The site at $URL, built from ${GITHUB_SHA:0:7} by edu-cms; every page shows this release in its footer." \
+            'The archive holds the published site. Check it against SHA256SUMS.' > notes.md
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "rust-edu.org $VERSION" \
+            --notes-file notes.md --generate-notes --latest
