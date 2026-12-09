@@ -1,12 +1,12 @@
 #!/bin/sh
 # Print the settings of a release, for the end of site.yaml, where the layouts read them as
-# `site.release` and show them in the footer of every page:
+# `site.release`, and the footer of every page shows the version:
 #
 #   sh scripts/release-settings.sh VERSION COMMIT DATE REPOSITORY >> site.yaml
 #
 # VERSION is the release's MAJOR.MINOR.PATCH, COMMIT the full commit it builds, DATE its day as
-# YYYY-MM-DD, and REPOSITORY the address of the repository on GitHub, whose release and commit
-# pages the footer links to. Only release builds pass them, so other builds show no release.
+# YYYY-MM-DD, and REPOSITORY the address of the repository on GitHub, whose release page the footer
+# links to. Only release builds pass them, so other builds show no release.
 set -eu
 if [ "$#" -ne 4 ]; then
     echo 'usage: sh scripts/release-settings.sh VERSION COMMIT DATE REPOSITORY' >&2

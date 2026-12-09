@@ -3,7 +3,7 @@ run-name: Release v${{ inputs.version }}
 
 # The only way rust-edu.org changes. Run it from main under Actions → Release → Run workflow, with
 # the next version, such as 1.1.0. It checks and builds the head of main in Docker, with the
-# release's version and commit in the footer of every page, publishes that site with GitHub Pages,
+# release's version in the footer of every page, publishes that site with GitHub Pages,
 # at the address that Pages gives (rust-edu.org, or a fork's Pages site), and then creates the
 # GitHub Release v<version> at that commit, with the site as an archive. It needs Settings → Pages
 # → Source set to "GitHub Actions".

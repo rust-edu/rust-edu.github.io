@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build a copy of the site as a release, and check that every page shows that release in its
-# footer, with its links, and that a build that is no release shows none.
+# footer, with its link, and that a build that is no release shows none.
 #
 #   sh tests/check-release-footer.sh EDU_CMS...
 set -eu
@@ -26,8 +26,7 @@ pages=0
 for page in $(find public -name '*.html' | sort); do
     grep -q 'http-equiv="refresh"' "$page" && continue
     pages=$((pages + 1))
-    for text in 'class="release"' ">v1.2.3<" ">0123456<" 'datetime="2026-12-31"' \
-        "href=\"$repository/releases/tag/v1.2.3\"" "href=\"$repository/commit/$commit\""; do
+    for text in 'class="release"' ">v1.2.3<" "href=\"$repository/releases/tag/v1.2.3\""; do
         if ! grep -qF "$text" "$page"; then
             echo "release footer: $page lacks $text" >&2
             exit 1
