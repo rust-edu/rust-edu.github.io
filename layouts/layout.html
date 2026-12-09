@@ -73,8 +73,13 @@
     </main>
 
     <footer class="site-footer">
-        <p>Content licensed <a href="https://creativecommons.org/share-your-work/public-domain/cc0/">CC0</a>.
-            Source on <a href="https://github.com/rust-edu/rust-edu.github.io">GitHub</a>.</p>
+        <p class="footer-meta"><span>Content licensed <a href="https://creativecommons.org/share-your-work/public-domain/cc0/">CC0</a>.
+            Source on <a href="https://github.com/rust-edu/rust-edu.github.io">GitHub</a>.</span>
+            {% if site.release %}
+            {# The release that this site is, which only the release workflow writes into site.yaml. #}
+            <a class="release" href="{{ site.release.url }}" aria-label="Release {{ site.release.tag }}">{{ site.release.tag }}</a>
+            {% endif %}
+        </p>
         <nav aria-label="More links">
             <ul>
                 {% for item in site.footer %}
@@ -82,10 +87,6 @@
                 {% endfor %}
             </ul>
         </nav>
-        {% if site.release %}
-        {# The release that this site is, which only the release workflow writes into site.yaml. #}
-        <p class="release">Release <a href="{{ site.release.url }}">{{ site.release.tag }}</a></p>
-        {% endif %}
     </footer>
 
     <script>
