@@ -162,11 +162,11 @@ redesign or a change of addresses.
 1. Open *Actions → Release → Run workflow*, keep `main`, and enter the next version, such as `1.1.0`. It must be
    above every earlier release.
 2. `.github/workflows/release.yml` checks the version and the generator pin, then checks and builds the head of
-   `main` in Docker with the release's version, short commit and day in the footer of every page.
+   `main` in Docker with the release's version in the footer of every page.
 3. It publishes that site with GitHub's own Pages actions, at the address that Pages gives the site, which the build
    takes as `--base-url`, and then creates the GitHub Release `v1.1.0` at that commit, with notes of the pull
    requests since the last release and the site as `rust-edu.org-1.1.0.tar.gz` with its `SHA256SUMS`. The footer
-   links to that release and to the commit.
+   links to that release.
 
 A run that fails creates no tag; run it again with the same version once the cause is fixed. To roll back, release
 a new version from a `main` with the change reverted. The workflow needs *Settings → Pages → Source* set to

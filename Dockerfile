@@ -23,7 +23,8 @@ RUN --network=none edu-cms build && mv public /tmp/first \
 
 # The live site, which the release workflow publishes, at the address that GitHub Pages gives, or
 # else at the base_url of site.yaml; `make site` writes it into site/. A release passes its version,
-# commit, day and repository, which the footer of every page shows; other builds show no release.
+# commit, day and repository, and the footer of every page shows its version; other builds show no
+# release.
 FROM check AS live
 ARG BASE_URL
 ARG RELEASE_VERSION
