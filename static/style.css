@@ -904,9 +904,35 @@ pre {
         }
     }
 
-    /* The release of the site, which only release builds show, under the links. */
+    /* The license line, and in release builds the release's version on its
+       right, which stays there as the line wraps on a narrow screen. */
+    & .footer-meta {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+
+    /* The version, in a flat tint of the link color. Its border is clear, and
+       shows only where forced colors drop the fill. */
     & .release {
-        margin-top: 0.75rem;
+        flex: none;
+        padding: 0.125rem 0.5rem;
+        border: 1px solid transparent;
+        border-radius: calc(var(--radius) / 2);
+        background: color-mix(in srgb, var(--color-link) 10%, var(--color-bg));
+        color: var(--color-link);
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        line-height: 1.5;
+        text-decoration: none;
+
+        &:hover {
+            background: color-mix(in srgb, var(--color-link) 18%, var(--color-bg));
+            color: var(--color-link-hover);
+            text-decoration: none;
+        }
     }
 }
 
