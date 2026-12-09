@@ -1,8 +1,11 @@
 # Reporting a security issue
 
-This policy covers rust-edu.org, its static site generator and preview server, and the workflow that
-builds and deploys the site. We maintain the site from `main`. If you found an issue on an older
-checkout, include its commit so we can determine whether the current site or generator is affected.
+This policy covers rust-edu.org and the workflow that builds and deploys the site. We maintain the site
+from `main`. If you found an issue on an older checkout, include its commit so we can determine whether
+the current site is affected. The site's generator and preview server, `edu`, live in
+[rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), which has its own
+[security policy](https://github.com/rust-edu/rust-edu-cms/blob/main/SECURITY.md); report an issue of `edu`
+there, or here if you are unsure where it lies.
 
 ## How to reach us
 
@@ -23,9 +26,9 @@ and who could be affected. Remove credentials and personal information from exam
    or the deployment workflow. If a credential may be exposed, revoke or rotate it promptly. If a
    deployment may be compromised, contain the incident and verify the source of the published site.
 3. Coordinate sensitive fixes in a draft repository security advisory and a private fork. Add a
-   regression test for the affected behavior. Run `make check` and `make ci` before merging the fix. A fix in
-   `generator/` reaches rust-edu.org only once `generator.rev` names a release that contains it: merge and tag the
-   fix, then merge a pull request that updates `generator.rev` to that commit.
+   regression test for the affected behavior. Run `make check` and `make ci` before merging the fix. A fix of the
+   generator reaches rust-edu.org only once `generator.rev` names a release that contains it: merge and tag the fix
+   in rust-edu-cms, then merge a pull request here that updates `generator.rev` to that commit.
 4. Verify the fixed commit or, for a live-site issue, the deployed site. Notify the reporter and
    coordinate disclosure. When users need to act, publish the affected commits or versions, the
    fix, and any available workaround. Ask the reporter before crediting them by name.

@@ -1,6 +1,6 @@
 # An allowlist: the build sees only what the Dockerfile copies, never .git, target/ or public/.
-# The generator workspace is not here: each build passes it as the `generator` build context, so
-# the website build sees only the release in generator.rev.
+# The generator is not here: each build passes the release in generator.rev, a commit of
+# rust-edu/rust-edu-cms, as the `generator` build context.
 *
 !rust-toolchain.toml
 !tests/check-feed-ids.sh

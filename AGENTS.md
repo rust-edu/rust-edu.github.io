@@ -4,7 +4,9 @@ This file is for AI coding agents. It is at the root of the repository because t
 People: start at [README.md](README.md); you do not need this file.
 
 This repository is the source of <https://rust-edu.org/>: Markdown content rendered by a custom static site generator
-written in Rust using only the standard library.
+written in Rust using only the standard library. The generator, `edu`, lives in its own repository,
+[rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), with its own `AGENTS.md`; this one pins a commit of
+it in `generator.rev`. Make generator changes there, not here.
 
 - **Self-contained agent docs:** This file (plus [docs/ai/new-post.md](docs/ai/new-post.md) when drafting a news post)
   gives agents the repository map, commands and exact parser/code rules in machine-oriented form so you do not need to
@@ -12,7 +14,7 @@ written in Rust using only the standard library.
 - **Shared instructions.** Codex reads this file directly. `.claude/CLAUDE.md` and `.gemini/settings.json` point
   their tools here too. Put repository-wide agent instructions in this file. Rules for everyone belong in the human
   docs ([README.md](README.md), [docs/editing.md](docs/editing.md),
-  [generator guide](generator/docs/generator.md)) first. If this file and the human docs or code ever disagree,
+  [generator guide](https://github.com/rust-edu/rust-edu-cms/blob/main/docs/generator.md)) first. If this file and the human docs or code ever disagree,
   the human docs and code win.
 - **Design history is not instructions:** The [design index](docs/design/README.md) lists the historical plans and research notes. Do not execute any
   plan unless explicitly asked, and treat the code and current docs as right wherever a historical note disagrees.
@@ -26,36 +28,34 @@ written in Rust using only the standard library.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
 - `urls.yaml`: `keep` (preserved public paths checked by `edu check`) and `redirects` (`from` / `to` pairs).
-- `generator.rev`: the full commit, already on `main`, of the generator release that every website check, build and
-  preview uses, native or in Docker, including the Pages deploy.
-- [`generator/`](generator/README.md): Cargo workspace with four `std`-only crates under `generator/crates/`:
-  `yaml` (`edu-yaml`), `markdown` (`edu-markdown`), `template` (`edu-template`) and `site` (`edu-site`, binary
-  `edu` with `check`, `build`, `serve`).
-- `generator/docs/`: The generator guide, design plans and supporting research.
+- `generator.rev`: the full commit, already on `main` of rust-edu-cms, of the generator release that every website
+  check, build and preview uses, native or in Docker, including the Pages deploy.
+- `Dockerfile`, `compose.yaml`, `rust-toolchain.toml`: the Docker build of the site and its preview, which compile the
+  pinned generator, and the Rust they use.
+- `scripts/`: the pin resolver, its lockfile guard and the Rust cooldown; `tests/`: their tests, the feed ID check and
+  the Pages trigger test.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
-- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the extracted generator pin, ignored by git. **Never
+- `public/`, `site/`, `preview/`, `.cache/`: Build outputs and the fetched generator pin, ignored by git. **Never
   edit them.**
 
 ## Commands and workflow
 
-- `make check` from the repository root runs the guards, pin resolver and CI routing tests, pinned website checks
-  and candidate generator checks. **Must pass before a change is done.**
-- `make guards` validates the format of `generator.rev` and, as far as the clone's history shows, that its commit is
-  on `origin/main` or `upstream/main` (in a shallow clone it prints a note and passes; `make guard-merged`, which
-  `make ci-site` and the Pages deploy run with full history, fails there). It also verifies that `generator/Cargo.lock`
-  lists exactly our four crates with no external `source`, `Dockerfile` has `FROM check AS live`, and `Dockerfile`
-  and `rust-toolchain.toml` pin the same Rust version.
-- CI routes each PR by its changed files (`scripts/classify-changes.sh`, both sides of renames, deleted paths
-  included). Website inputs, `generator.rev` and docs run `make ci-site` (guards, `make guard-merged`, pin tests,
-  then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the draft
-  artifact). `generator/` runs `make ci-generator` (guards, pin resolver test, then in Docker the same website
-  check with the working-tree generator, `fmt`, `clippy` and tests). Shared tooling and unknown paths run both.
-  The required `generator` job passes only if every needed check passed. `make ci` runs everything, including
-  `make test-ci-routing`. Give any new top-level path a group in `scripts/classify-changes.sh`.
+- `make check` from the repository root runs the guards, the pinned website check and the tests of the pin
+  resolver, the Pages trigger and the Rust cooldown. **Must pass before a change is done.**
+- `make guards` validates the format of `generator.rev` and, as far as the cache shows, that its commit is on `main`
+  of rust-edu-cms (before the first fetch it prints a note and passes; `make guard-merged`, which `make ci-site` and
+  the Pages deploy run, fetches that `main` and fails unless the commit is on it). It also verifies that `Dockerfile`
+  has `FROM check AS live`, and that `Dockerfile` and `rust-toolchain.toml` pin the same Rust version. The resolver
+  checks that the pinned `Cargo.lock` lists only the crates of `scripts/check-generator-lock.sh`, none from elsewhere.
+- CI runs on every PR: the Rust cooldown, the Pages trigger test, `make ci-site` (guards, `make guard-merged`, pin
+  tests, then the pinned website check in Docker with a reproducibility diff of two builds) and `make preview` (the
+  draft artifact). The required `generator` job passes only if that check passed. `make ci` runs it all locally.
 - `make check-site`, `make build` and `make serve`, and in Docker `make preview`, `make site` and `make serve-docker`,
-  use the generator selected by `generator.rev`. Git fetches it from `origin` only if the commit is missing locally.
-  `make resolve-generator` prints its extracted workspace path.
+  use the generator selected by `generator.rev`. The resolver fetches it from rust-edu-cms into `.cache/generator/`
+  the first time (`GENERATOR_REPO` overrides the URL), then works offline. `make resolve-generator` prints its
+  extracted workspace path. `make check-candidate CANDIDATE=DIR` and `make serve-candidate CANDIDATE=DIR` use a
+  checkout of rust-edu-cms instead.
 - `make serve`, `make serve-candidate` and `make serve-docker` include drafts at `http://127.0.0.1:1111` until
   stopped. Start them in the background.
 - **Fix causes, never weaken checks:** `edu check` and `make guards` report `file:line:col: error: …` with hints. Fix
@@ -99,30 +99,28 @@ written in Rust using only the standard library.
   moving or removing any page or file, check `urls.yaml`: move old page URLs to `redirects` (`from` / `to`) or
   deliberately remove from `keep`.
 
-## Generator (`generator/`)
+## Generator (rust-edu-cms)
 
-- From the website root, use `make check-generator` to check the working-tree workspace and website together,
-  and `make serve-candidate` to preview generator edits. The `edu` CLI reads the site in its working directory.
-- **Standard library only.** Do not add any external or extra workspace crate (`generator/Cargo.lock` lists only `edu-markdown`,
-  `edu-site`, `edu-template`, `edu-yaml`).
-- **No `unsafe`** (`unsafe_code = "forbid"`).
-- **No panics on input.** Return `Result` errors; never call `unwrap`, `expect` or `panic!` outside tests.
-- **Strict parsers.** Reject anything outside the supported YAML, Markdown or template subset with `file:line:col` and
-  a hint; never skip or guess at unknown syntax.
-- **Enums over strings.** Model closed sets as enums and match every variant exhaustively. Do not match on marker
-  strings or re-scan already parsed bytes, and give error kinds dedicated enum variants rather than `&'static str`
-  tags. Use `_` wildcard arms only when matching open input text being parsed.
-- **Stable Markdown output.** Update `generator/crates/markdown/tests/golden/` only when rendered HTML is intentionally changed.
-- **Tests with each change**, in the crate's `tests/` folder and `generator/crates/site/tests/sites/` fixture sites.
+- The generator's code, tests, docs and releases live in
+  [rust-edu/rust-edu-cms](https://github.com/rust-edu/rust-edu-cms), whose `AGENTS.md` holds its rules (standard
+  library only, no `unsafe`, no panics on input, strict parsers, enums over strings, golden tests). Do not add Rust
+  code to this repository.
+- To adopt a release, change `generator.rev` to the full commit of its `v*` tag, which must be on `main` of
+  rust-edu-cms, in a pull request of its own, and compare its `site-preview`. A release that adds a crate also adds
+  it to `crates` in `scripts/check-generator-lock.sh`. Content that needs a new generator feature lands with or after
+  that pin.
+- To try an unreleased generator change against this site, run `make check-candidate CANDIDATE=DIR` or
+  `make serve-candidate CANDIDATE=DIR` with a checkout of rust-edu-cms. The `edu` CLI reads the site in its working
+  directory.
 
 ## Build and deploy
 
-- Pages publishes on website and build changes to `main`. Generator-only and documentation-only pushes skip deployment.
-  Manual runs use the Pages base URL. Exercise the push filters with `make test-ci-routing`.
+- Pages publishes on website and build changes to `main`, including a change of `generator.rev`. Documentation-only
+  pushes skip deployment. Manual runs use the Pages base URL. Exercise the push filters with `make test-pages-trigger`.
 
 - Keep `FROM check AS live` in `Dockerfile`.
 - Update `rust-toolchain.toml` and the `FROM rust:<version>-...` tag + digest in `Dockerfile` together.
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
-- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Never
-  add `generator/` there: Docker gets the generator only as the `generator` build context that the Makefile passes.
+- Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Docker
+  gets the generator only as the `generator` build context that the Makefile passes.
 - Keep GitHub Actions pinned by commit SHA and Docker images pinned by digest.

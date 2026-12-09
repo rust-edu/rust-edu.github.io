@@ -101,5 +101,5 @@ these differently from GitHub's preview, so the check stops at them. [editing.md
 To see the post as the site shows it before you propose it, run `make serve-docker` in the repository, with
 [Docker](https://docs.docker.com/get-started/get-docker/) installed, and open <http://127.0.0.1:1111/news/>.
 With Rust installed, `make serve` does the same without Docker. Both use the generator release recorded in
-`generator.rev`, the one that builds the live site (see
+`generator.rev`, the one that builds the live site, and fetch it the first time (see
 [How builds select the generator](../README.md#how-builds-select-the-generator)).

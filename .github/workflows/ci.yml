@@ -1,8 +1,9 @@
 name: ci
 
-# Each pull request runs the checks that its changed files call for, and one required status,
-# `generator`, gathers them. The Make targets run locally too: `make ci-site`, `make ci-generator`,
-# and `make ci` for both.
+# Each pull request checks the website with the generator release in generator.rev, a commit of
+# rust-edu/rust-edu-cms, and attaches a preview; one required status, `generator`, gathers the
+# result. The generator's own checks run in that repository. The Make targets run locally too:
+# `make ci-site`, and `make ci` for every check.
 on:
   pull_request:
 
@@ -14,36 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    # Which checks the pull request needs; scripts/classify-changes.sh lists the paths of each.
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      site: ${{ steps.classify.outputs.site }}
-      generator: ${{ steps.classify.outputs.generator }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # The merge of the pull request into main, and its two parents: enough to compare the
-          # merge with main.
-          fetch-depth: 2
-      - name: Check the cooldown for changed Rust pins
-        env:
-          RUST_COOLDOWN_BASE: ${{ github.event.pull_request.base.sha }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make test-rust-cooldown guard-rust-cooldown
-      - name: Test the routing
-        run: make test-ci-routing
-      - name: Choose the checks from the changed files
-        id: classify
-        run: sh scripts/classify-changes.sh >> "$GITHUB_OUTPUT"
-
   site:
-    # The website with the generator release in generator.rev: pages, links, fork feed IDs and two
-    # builds that must be the same, then the preview of the site with its drafts.
-    needs: changes
-    if: needs.changes.outputs.site == 'true'
+    # Pages, links, fork feed IDs and two builds that must be the same, then the preview of the site
+    # with its drafts.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -53,14 +27,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, with origin/main, so `make guard-merged` can confirm that
-          # generator.rev names a release already merged into main. In a shallow clone it fails.
-          fetch-depth: 0
+          # The merge of the pull request into main, and its two parents: enough for the cooldown
+          # to compare the pins with main.
+          fetch-depth: 2
+      - name: Check the cooldown for changed Rust pins
+        env:
+          RUST_COOLDOWN_BASE: ${{ github.event.pull_request.base.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make test-rust-cooldown guard-rust-cooldown
+      - name: Test the paths that publish
+        run: make test-pages-trigger
       - name: Check the guards and the website in Docker
         # .github/annotate-errors.sed also writes each `file:line:col: error: …` as an annotation,
         # which GitHub shows on that line of the pull request. A pipe ends with the result of its
         # last command, and `sed` always succeeds; with `pipefail`, the step fails when Make does.
-        # `2>&1` sends the errors of Make and Docker through the filter too.
+        # `2>&1` sends the errors of Make and Docker through the filter too. `make guard-merged`
+        # fetches main of rust-edu-cms to confirm that generator.rev names a release on it.
         run: |
           set -o pipefail
           make ci-site 2>&1 | sed -u -E -f .github/annotate-errors.sed
@@ -75,43 +57,19 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  candidate:
-    # The generator in the checkout: the website check, feed IDs and two builds with it, then its
-    # format, lints and tests.
-    needs: changes
-    if: needs.changes.outputs.generator == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      BUILDKIT_PROGRESS: plain
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check the guards and the working generator in Docker
-        run: |
-          set -o pipefail
-          make ci-generator 2>&1 | sed -u -E -f .github/annotate-errors.sed
-
   generator:
-    # The status that the rules of main require, named before the checks were split. `always()`
-    # runs it, and each of its steps, even when a check failed or the run was cancelled, so that it
-    # fails then instead of being skipped, which GitHub would count as passing.
-    needs: [changes, site, candidate]
+    # The status that the rules of main require, named when the generator still lived here.
+    # `always()` runs it, and its step, even when the check failed or the run was cancelled, so
+    # that it fails then instead of being skipped, which GitHub would count as passing.
+    needs: site
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: always()
-        with:
-          persist-credentials: false
-      - name: Require each check that the changed files call for
+      - name: Require the site check
         if: always()
         env:
-          CHANGES: ${{ needs.changes.result }}
-          SITE_WANTED: ${{ needs.changes.outputs.site }}
           SITE: ${{ needs.site.result }}
-          GENERATOR_WANTED: ${{ needs.changes.outputs.generator }}
-          CANDIDATE: ${{ needs.candidate.result }}
-        run: sh scripts/require-checks.sh "$CHANGES" "$SITE_WANTED" "$SITE" "$GENERATOR_WANTED" "$CANDIDATE"
+        run: |
+          echo "site: ${SITE:-no result}"
+          test "$SITE" = success

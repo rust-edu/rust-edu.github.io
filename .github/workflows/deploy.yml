@@ -7,10 +7,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-    # Website builds read the release selected by generator.rev. Changes to its working copy,
-    # contributor guides and PR-only tooling can land without publishing another copy of the site.
+    # Contributor guides and PR-only tooling can land without publishing another copy of the site.
+    # The generator, in rust-edu/rust-edu-cms, reaches it only through generator.rev.
     paths-ignore:
-      - 'generator/**'
       - 'docs/**'
       - 'README.md'
       - 'AGENTS.md'
@@ -44,8 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Verify the generator pin is merged into main
+      - name: Verify the generator pin is on main of rust-edu-cms
         run: make guard-merged
       - name: Ask Pages for the address of the site
         id: pages

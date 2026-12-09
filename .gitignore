@@ -3,7 +3,6 @@
 
 public.tmp/
 /target
-/generator/target/
 /.cache/
 preview/
 /site/
