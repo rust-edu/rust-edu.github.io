@@ -44,14 +44,15 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 - `make check` from the repository root runs the guards, the website check in Docker with the pinned `edu-cms`, the
   tests of the pin check and the release scripts, and `make test-ui`, the Playwright checks of `tests/ui/` (contrast,
   hover, theme button, layout) on a preview of their own at port 1112. **Must pass before a change is done.** It
-  needs Docker and uv. CI does not run `make test-ui`.
+  needs Docker and uv. CI runs it too, through `make ci-ui`.
 - `make guards` validates, offline, that `Dockerfile` has exactly one `FROM` line of `ghcr.io/rust-edu/edu-cms`, with
   a release version tag and a `sha256` digest, and `FROM check AS live`. `make guard-release`, which `make ci-site`
   and the Pages deploy run, fetches the `image-digest.txt` of that release of rust-edu-cms and fails unless it names
   the pinned digest.
 - CI runs on every PR: `make ci-site` (guards, `make guard-release`, the script tests, then the website check in
-  Docker with the fork feed IDs, a sample release footer and a reproducibility diff of two builds) and `make preview` (the draft artifact). The
-  required `generator` job passes only if that check passed. `make ci` runs it all locally.
+  Docker with the fork feed IDs, a sample release footer and a reproducibility diff of two builds), `make preview`
+  (the draft artifact) and, in a job of its own, `make ci-ui` (Chromium with its system libraries, then
+  `make test-ui`). The required `generator` job passes only if both checks passed. `make ci` runs it all locally.
 - `make check-site`, `make build`, `make serve`, `make preview` and `make site` run the pinned image in Docker, on
   Linux and macOS alike. `make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another
   `edu-cms` natively instead, such as a build of a rust-edu-cms checkout.

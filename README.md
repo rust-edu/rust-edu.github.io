@@ -100,8 +100,9 @@ the pinned generator in Docker.
 | `make screenshots` | Saves screenshots of the key pages into `tests/ui/screenshots/SHOTS_LABEL/`, as in `make screenshots SHOTS_LABEL=before`, to compare a change of style by eye. |
 | `make guards` | Checks the form of the generator pin and the live Docker stage, offline. |
 | `make guard-release` | Checks that the pinned image is the one that its release of rust-edu-cms published. It fetches the release. |
-| `make ci` | Runs every check of CI, `make ci-site`. |
+| `make ci` | Runs every check of CI, `make ci-site` and `make ci-ui`. |
 | `make ci-site` | CI's site check: the guards, `make guard-release` and the tests of the scripts, then the site check. |
+| `make ci-ui` | CI's browser check: installs Chromium with the system libraries it needs on Linux, then runs `make test-ui`. |
 | `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. |
 | `make site` | Builds the live site into `site/`, as a release does. A release adds `RELEASE_VERSION`, `RELEASE_COMMIT`, `RELEASE_DATE` and `RELEASE_REPOSITORY`, which put it in the footer. |
 
@@ -206,8 +207,8 @@ complete and the required `generator` check passes on the up-to-date branch, mer
   the pin in a pull request of its own.
 - `.gitattributes` keeps each text file's line endings LF in every checkout, even where Git would write CRLF, as Git for
   Windows does by default. The scripts, the guards and the builds read the files byte by byte.
-- CI runs `make ci-site` and `make preview` on every pull request. The required
-  `generator` status, named when the generator still lived here, passes only when that check passed. `ci.yml` adds
+- CI runs `make ci-site`, `make preview` and, in a job of its own, `make ci-ui` on every pull request. The required
+  `generator` status, named when the generator still lived here, passes only when both checks passed. `ci.yml` adds
   only what belongs to GitHub: when the checks run, what they may read, the errors shown on the lines of a pull
   request, and the preview as a download. Put a new check in the `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that

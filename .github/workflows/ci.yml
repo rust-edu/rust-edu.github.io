@@ -1,9 +1,10 @@
 name: ci
 
 # Each pull request checks the website with the generator, edu-cms, from the image of the
-# rust-edu-cms release that the Dockerfile pins, and attaches a preview; one required status,
-# `generator`, gathers the result. The generator's own checks run in that repository. The Make
-# targets run locally too: `make ci-site`, and `make ci` for every check.
+# rust-edu-cms release that the Dockerfile pins, attaches a preview, and checks the pages in a
+# browser; one required status, `generator`, gathers the results. The generator's own checks run in
+# that repository. The Make targets run locally too: `make ci-site`, `make ci-ui`, and `make ci` for
+# every check.
 on:
   pull_request:
 
@@ -47,19 +48,50 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  ui:
+    # The pages in Chromium, with the Playwright checks of tests/ui: contrast at rest, under the
+    # pointer and with more contrast asked, the theme button, the ways back and the layout, on a
+    # preview that `make serve-ui` runs from the pinned edu-cms image. uv installs the packages of
+    # tests/ui/uv.lock, and keeps them in the cache of Actions between runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/ui/uv.lock
+      - name: Check the pages in a browser
+        run: make ci-ui
+      # A failed check leaves a trace of the page in tests/ui/test-results, which
+      # `uv run playwright show-trace` replays.
+      - name: Attach the traces of failed checks
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-results
+          path: tests/ui/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
   generator:
     # The status that the rules of main require, named when the generator still lived here.
-    # `always()` runs it, and its step, even when the check failed or the run was cancelled, so
+    # `always()` runs it, and its step, even when a check failed or the run was cancelled, so
     # that it fails then instead of being skipped, which GitHub would count as passing.
-    needs: site
+    needs: [site, ui]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require the site check
+      - name: Require the site check and the browser check
         if: always()
         env:
           SITE: ${{ needs.site.result }}
+          UI: ${{ needs.ui.result }}
         run: |
           echo "site: ${SITE:-no result}"
+          echo "ui: ${UI:-no result}"
           test "$SITE" = success
+          test "$UI" = success

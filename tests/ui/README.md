@@ -3,7 +3,7 @@
 Checks of the rendered pages in Chromium, with [Playwright for Python](https://playwright.dev/python/)
 and pytest, and screenshots to compare a change by eye. They test what the site looks like and
 how its theme button, its links and its layout behave. `make check` runs them after its checks of
-the content and the build; CI does not.
+the content and the build, and CI runs them in a job of their own, `make ci-ui`.
 
 They need [uv](https://docs.astral.sh/uv/) and Docker. uv installs Python if none fits, and the
 exact versions of `uv.lock` into `.venv` here. The checks start a preview of their own,

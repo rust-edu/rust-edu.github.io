@@ -1,7 +1,7 @@
 # One command for each job; README.md lists them.
 # `make` alone runs `check`, since `serve` runs until it is stopped.
 .PHONY: check check-site build serve guards guard-pin guard-release guard-live
-.PHONY: ci ci-site preview site test-pin test-release
+.PHONY: ci ci-site ci-ui preview site test-pin test-release
 .PHONY: test-ui screenshots serve-ui
 
 # The generator, edu-cms, runs from the image of a rust-edu-cms release that the Dockerfile pins,
@@ -70,10 +70,16 @@ test-release: ## Exercise the release scripts against a Git repository of test t
 
 # CI runs `ci`. The images of the checks are not kept: no command uses them, and their layers stay
 # in the cache.
-ci: ci-site ## Run every check of CI
+ci: ci-site ci-ui ## Run every check of CI
 
 ci-site: guards guard-release test-pin test-release ## CI's site check: the guards, the release of the pin, the scripts, then the website in Docker
 	docker build --target check --output type=cacheonly .
+
+# A Linux runner lacks some of the system libraries of Chromium: `--with-deps` installs them, with sudo
+# and apt, and does nothing on macOS.
+ci-ui: ## CI's browser check: Chromium and its system libraries, then `make test-ui` (needs uv and Docker)
+	cd tests/ui && uv sync --locked && uv run --locked playwright install --with-deps chromium
+	$(MAKE) test-ui
 
 preview: ## Build the site with its drafts into preview/, as CI does for each pull request
 	docker build --target preview -o preview .
@@ -82,11 +88,11 @@ site: ## Build the live site into site/, as the release workflow does for GitHub
 	docker build --target site \
 	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) $(RELEASE_ARGS) -o site .
 
-# The checks of tests/ui in Chromium, with Playwright for Python, part of `check` but not of CI. They
-# need uv. They start a preview of their own, `serve-ui`, at UI_PORT, and stop it when they are done,
-# so a `make serve` at 1111 goes on as it is; a server that already answers at UI_PORT is used as is.
-# The first run, and the first after the lock file changes, installs the packages of uv.lock and
-# Playwright's Chromium.
+# The checks of tests/ui in Chromium, with Playwright for Python, part of `check`, and of CI through
+# `ci-ui`. They need uv. They start a preview of their own, `serve-ui`, at UI_PORT, and stop it when
+# they are done, so a `make serve` at 1111 goes on as it is; a server that already answers at UI_PORT
+# is used as is. The first run, and the first after the lock file changes, installs the packages of
+# uv.lock and Playwright's Chromium.
 UI_PORT ?= 1112
 
 tests/ui/.venv/.installed: tests/ui/pyproject.toml tests/ui/uv.lock
