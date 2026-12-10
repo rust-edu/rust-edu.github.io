@@ -2,11 +2,15 @@ name: ci
 
 # Each pull request checks the website with the generator, edu-cms, from the image of the
 # rust-edu-cms release that the Dockerfile pins, attaches a preview, and checks the pages in a
-# browser; one required status, `generator`, gathers the results. The generator's own checks run in
-# that repository. The Make targets run locally too: `make ci-site`, `make ci-ui`, and `make ci` for
-# every check.
+# browser; one required status, `generator`, gathers the results. Each merge into main runs the same
+# checks again, without attaching the preview. That run deploys nothing, as only a release does: it
+# fills the caches of the browser check, which only a run on main can make for every pull request.
+# The generator's own checks run in that repository. The Make targets run locally too:
+# `make ci-site`, `make ci-ui`, and `make ci` for every check.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -41,6 +45,7 @@ jobs:
       - name: Build the site with its drafts
         run: make preview
       - name: Attach the site to the checks of the pull request
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site-preview
@@ -52,7 +57,9 @@ jobs:
     # The pages in Chromium, with the Playwright checks of tests/ui: contrast at rest, under the
     # pointer and with more contrast asked, the theme button, the ways back and the layout, on a
     # preview that `make serve-ui` runs from the pinned edu-cms image. uv installs the packages of
-    # tests/ui/uv.lock, and keeps them in the cache of Actions between runs.
+    # tests/ui/uv.lock. The cache of Actions keeps them and Chromium's headless shell: the run after a
+    # merge into main fills the caches that every pull request restores, while a cache made in a pull
+    # request serves only that pull request.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,6 +70,17 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: tests/ui/uv.lock
+      # `make ci-ui` installs Chromium's headless shell and FFmpeg into ~/.cache/ms-playwright, at
+      # the revisions that the version of Playwright names, and tests/ui/uv.lock pins that version:
+      # the key hashes the lock file, as setup-uv's does. After a hit, `playwright install` finds
+      # both there and fetches neither again. The system libraries that Chromium needs on Linux are
+      # not in the cache: `make ci-ui` installs them with apt each time. The cache action saves a new
+      # entry only when the job succeeds.
+      - name: Restore Chromium's headless shell
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-headless-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/ui/uv.lock') }}
       - name: Check the pages in a browser
         run: make ci-ui
       # A failed check leaves a trace of the page in tests/ui/test-results, which

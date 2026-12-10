@@ -29,7 +29,9 @@ For a change of style: `make screenshots SHOTS_LABEL=before`, then the change, t
 
 In this folder, `uv run pytest test_contrast.py -k dark-desktop` runs one file in one variant,
 `uv run pytest test_colors.py test_audit.py` the checks that need no browser, and
-`uv run playwright show-trace test-results/…/trace.zip` replays a failed check. A failed contrast
+`uv run playwright show-trace test-results/…/trace.zip` replays a failed check, in the full
+Chromium: after `make ci`, which installs only the headless shell, `uv run playwright install
+chromium` adds it. A failed contrast
 check also leaves its measurements in `test-results/…/contrast.json` or `hover.json`. The
 `test-results/` is always this folder's, and each run empties it.
 

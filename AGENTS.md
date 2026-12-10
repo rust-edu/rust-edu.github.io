@@ -51,8 +51,10 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
   the pinned digest.
 - CI runs on every PR: `make ci-site` (guards, `make guard-release`, the script tests, then the website check in
   Docker with the fork feed IDs, a sample release footer and a reproducibility diff of two builds), `make preview`
-  (the draft artifact) and, in a job of its own, `make ci-ui` (Chromium with its system libraries, then
+  (the draft artifact) and, in a job of its own, `make ci-ui` (Chromium's headless shell with its system libraries, then
   `make test-ui`). The required `generator` job passes only if both checks passed. `make ci` runs it all locally.
+  Each merge into `main` runs the checks again, without the preview; it deploys nothing and fills the caches of the
+  browser check that every PR restores.
 - `make check-site`, `make build`, `make serve`, `make preview` and `make site` run the pinned image in Docker, on
   Linux and macOS alike. `make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another
   `edu-cms` natively instead, such as a build of a rust-edu-cms checkout.

@@ -76,9 +76,12 @@ ci-site: guards guard-release test-pin test-release ## CI's site check: the guar
 	docker build --target check --output type=cacheonly .
 
 # A Linux runner lacks some of the system libraries of Chromium: `--with-deps` installs them, with sudo
-# and apt, and does nothing on macOS.
-ci-ui: ## CI's browser check: Chromium and its system libraries, then `make test-ui` (needs uv and Docker)
-	cd tests/ui && uv sync --locked && uv run --locked playwright install --with-deps chromium
+# and apt, and does nothing on macOS. The checks run headless, so CI needs only Chromium's headless
+# shell, not the full browser that `playwright show-trace` and `--headed` open; the stamp then marks
+# the install as done, so that `test-ui` does not fetch the full browser too.
+ci-ui: ## CI's browser check: Chromium's headless shell and its system libraries, then `make test-ui` (needs uv and Docker)
+	cd tests/ui && uv sync --locked && uv run --locked playwright install --with-deps --only-shell chromium
+	touch tests/ui/.venv/.installed
 	$(MAKE) test-ui
 
 preview: ## Build the site with its drafts into preview/, as CI does for each pull request
