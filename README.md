@@ -69,7 +69,7 @@ describes, a static binary on Linux or a build from source on macOS, and give it
 | Path | What it holds |
 |---|---|
 | `content/` | The pages, one Markdown file each, and the files they link to, such as PDFs |
-| `layouts/` | The HTML layout of each kind of page; `layout.html` also holds the two short scripts of the theme button, the site's only JavaScript (without it, the site follows the system's theme) |
+| `layouts/` | The HTML layout of each kind of page; `layout.html` also holds the two short scripts of the theme button, and `404.html` the one of its back button: the site's only JavaScript (without it, the site follows the system's theme, and the 404 page offers the way home) |
 | `static/` | The images and `style.css`, the whole stylesheet: plain CSS with its colors in token blocks at the top, light and dark |
 | `site.yaml` | The site's address, title and description, and the menu, next-step (`hero`) and footer links |
 | `urls.yaml` | The addresses that other sites may link to (`keep`) and the addresses that redirect elsewhere (`redirects`) |
@@ -92,10 +92,12 @@ the pinned generator in Docker.
 
 | Command | What it does |
 |---|---|
-| `make check` | Runs the guards, the site check, and the tests of the pin check and the release scripts. Run it before proposing a change. |
+| `make check` | Runs the guards, the site check, the tests of the pin check and the release scripts, and `make test-ui`. Run it before proposing a change. It needs Docker and [uv](https://docs.astral.sh/uv/). |
 | `make check-site` | Checks pages, links, fork feed URLs and the footer of a release, and builds the site twice to see that both builds are the same. |
 | `make build` | Builds the site into `public/`. For a site under a path, run `make build BASE_URL=https://example.org/project`; only a `BASE_URL` on the command line counts. |
 | `make serve` | Previews the site and drafts at <http://127.0.0.1:1111> with Docker Compose. |
+| `make test-ui` | Checks the pages in Chromium with [Playwright](tests/ui/README.md) for Python: text contrast in both themes, at rest, under the pointer and with more contrast asked, the theme button, the ways back, and the layout at 320 px and at 200% text. It starts its own preview at port 1112 and stops it after. |
+| `make screenshots` | Saves screenshots of the key pages into `tests/ui/screenshots/SHOTS_LABEL/`, as in `make screenshots SHOTS_LABEL=before`, to compare a change of style by eye. |
 | `make guards` | Checks the form of the generator pin and the live Docker stage, offline. |
 | `make guard-release` | Checks that the pinned image is the one that its release of rust-edu-cms published. It fetches the release. |
 | `make ci` | Runs every check of CI, `make ci-site`. |
@@ -103,7 +105,7 @@ the pinned generator in Docker.
 | `make preview` | Builds the site with its drafts into `preview/`, as CI does for the reviewers of a pull request. |
 | `make site` | Builds the live site into `site/`, as a release does. A release adds `RELEASE_VERSION`, `RELEASE_COMMIT`, `RELEASE_DATE` and `RELEASE_REPOSITORY`, which put it in the footer. |
 
-`make check-site`, `make build` and `make serve` take `EDU_CMS=PATH` to run another `edu-cms` without Docker: an
+`make check-site`, `make build`, `make serve` and `make test-ui` take `EDU_CMS=PATH` to run another `edu-cms` without Docker: an
 installed release, or a build of a rust-edu-cms checkout with changes of your own, as in
 `make serve EDU_CMS=../rust-edu-cms/target/debug/edu-cms`. Without Docker, `make check-site` skips the comparison of
 two builds.
@@ -210,8 +212,9 @@ complete and the required `generator` check passes on the up-to-date branch, mer
   request, and the preview as a download. Put a new check in the `Makefile`, so that it runs on a laptop too.
 - `.dockerignore` is an allowlist and the `Dockerfile` copies paths by name, so a new top-level file or folder that
   the build needs has to be added to both. The generator is the exception: it comes from the pinned image.
-- The GitHub Actions are pinned by commit and the `edu-cms` image by digest. Keep them pinned: each week, Dependabot
-  proposes updates of the actions in one pull request, and a new release of `edu-cms` in another.
+- The GitHub Actions are pinned by commit, the `edu-cms` image by digest, and Playwright and pytest, in `tests/ui/`,
+  by exact version in `pyproject.toml` and `uv.lock`. Keep them pinned: each week, Dependabot proposes updates of the actions in one pull request,
+  a new release of `edu-cms` in another, and a new Playwright in a third.
 
 ## 🤖 AI Acknowledgement
 Most of the generator, now in rust-edu-cms, its tests, the layouts, the stylesheet and the docs were written with Claude Code

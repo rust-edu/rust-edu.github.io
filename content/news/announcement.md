@@ -1,5 +1,6 @@
 ---
 title: "Announcement: Rust-Edu"
+template: post.html
 date: 2022-07-11
 authors:
   - Bart Massey

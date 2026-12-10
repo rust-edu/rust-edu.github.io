@@ -1,4 +1,6 @@
 <div class="site-hero not-found-hero">
+    {# A way back to the page before, which the script below shows only when that page is one of this site's: otherwise the band's first button leads home. #}
+    <p class="back-link" hidden><button type="button"><span aria-hidden="true">&larr;</span> Go back</button></p>
     <div class="not-found-art" aria-hidden="true">
         <svg class="not-found-orbit" width="176" height="176" viewBox="0 0 176 176">
             <circle cx="88" cy="88" r="80" fill="none" stroke="currentColor" stroke-width="1.25" stroke-dasharray="4 6"/>
@@ -57,3 +59,23 @@
         </a>
     </li>
 </ul>
+
+<script>
+    // The back button: the history's page before, if this site linked here. A visitor from another
+    // site, or with no page before in this tab, has the band's link home instead.
+    (function () {
+        var back = document.querySelector(".not-found-hero .back-link");
+        var from = document.referrer;
+        try {
+            from = from && new URL(from).origin === location.origin;
+        } catch (e) {
+            from = false;
+        }
+        if (from && history.length > 1) {
+            back.querySelector("button").addEventListener("click", function () {
+                history.back();
+            });
+            back.hidden = false;
+        }
+    })();
+</script>

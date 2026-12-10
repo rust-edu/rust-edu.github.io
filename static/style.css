@@ -1,14 +1,16 @@
 /*
  * Rust Edu site styles: plain, nested CSS for the browsers of 2024 on, with no
- * framework and no build step. Header, content and footer share one column.
- * Each color is a token with its light and dark values in light-dark(). Text
- * meets WCAG 2.1 AA (4.5:1, or 3:1 for large text) and focus outlines 3:1 in
- * both themes. Links in text stay underlined: color alone sets them off from
- * the text by under 3:1.
+ * framework and no build step. Header, content and footer share one column,
+ * --column. Each color is a token, with its light and dark values in
+ * light-dark() where they differ, or a mix of tokens. Text meets WCAG 2.1 AA
+ * (4.5:1, or 3:1 for large text) and focus outlines 3:1 in both themes. Links
+ * in text stay underlined: color alone sets them off from the text by under
+ * 3:1.
  */
 
 /* Headings take the crab's orange, then blue, the split complement that the
-   teal of links does not take, then blue's neighbor, violet. */
+   teal of links does not take, then blue's neighbor, violet; the three lower
+   levels keep the text's color. */
 
 :root {
     color-scheme: light dark;
@@ -16,22 +18,34 @@
     --color-bg: light-dark(#fbf8f3, #1b1815);
     --color-glass: color-mix(in srgb, var(--color-bg) 76%, transparent);
     --color-shadow: light-dark(#2a343926, #00000080);
-    --color-surface: light-dark(#f4eee4, #26221e);
-    --color-text: light-dark(#2a3439, #ece7df);
-    --color-muted: light-dark(#5f5b53, #b5aea3);
-    --color-link: light-dark(#0b7261, #4fc9ad);
+    --color-surface: light-dark(#f4eee4, #292521);
+    --color-code: light-dark(#ece5db, #312c27);
+    --color-text: light-dark(#2a3439, #e8e2d9);
+    --color-muted: light-dark(#5f5b53, #bdb6ac);
+    --color-link: light-dark(#0b7261, #67c9b1);
     --color-link-hover: light-dark(#07594b, #86dcc8);
-    --color-rule: light-dark(#e5ddd0, #3b352e);
+    --color-rule: light-dark(#ded5c6, #403932);
     --color-focus: light-dark(#a72145, #ffc832);
-    --color-accent: #f74c00;
-    --color-on-accent: #ffffff;
-    --color-title: light-dark(#b23d0c, #ff8f5e);
+    --color-title: light-dark(#b23d0c, #fa9a71);
     --color-heading: light-dark(#24528f, #93b5f2);
     --color-subheading: light-dark(#6b3fa0, #c3a6ee);
+
+    /* The orange of Ferris, the crab of the logo, edges the page and shades
+       the italic word of the home and 404 bands. White on it is only 3.5:1,
+       so the feed buttons and the 404 badge, which carry white letters, are
+       filled with a deeper shade of it, on which white reaches 4.8:1. */
+    --color-accent: #f74c00;
+    --color-accent-fill: #d03e00;
+    --color-on-accent: #ffffff;
 
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     --font-book: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, serif;
     --radius: 8px;
+
+    /* The one column, and the paper beside it, 1rem at least. Media queries
+       cannot read custom properties: their 40rem says the same by hand. */
+    --column: 40rem;
+    --edge: max(1rem, 50% - var(--column) / 2);
 
     /* The dark theme swaps the logo for its light-lettered one and the sun for
        the moon, and keeps the line around Ferris's cap. */
@@ -60,6 +74,15 @@
         --light-only: none;
         --dark-only: block;
         --hero-blend: normal;
+    }
+}
+
+/* A reader who asks for more contrast gets secondary text in the text's
+   color, and hairlines of 3:1 on the paper and on the band, in both themes. */
+@media (prefers-contrast: more) {
+    :root {
+        --color-muted: var(--color-text);
+        --color-rule: light-dark(#8c8477, #7a7165);
     }
 }
 
@@ -104,6 +127,9 @@ body {
     font-size: 1.0625rem;
     line-height: 1.6;
     overflow-wrap: break-word;
+    /* Where the browser can, a paragraph does not end on one short word;
+       headings balance their lines instead. */
+    text-wrap: pretty;
 
     @media (width >= 40rem) {
         font-size: 1.125rem;
@@ -126,6 +152,15 @@ a {
     outline-offset: 2px;
 }
 
+/* A selection in a tint of the links' teal, instead of the system's color,
+   with all its text in the text's color: on the light theme's tint, the links'
+   own teal would fall under 4.5:1 and the light letters of the buttons would
+   fade; on the dark one, so would the dark letters of the band's button. */
+::selection {
+    background-color: color-mix(in srgb, var(--color-link) 18%, var(--color-bg));
+    color: var(--color-text);
+}
+
 img {
     display: block;
     height: auto;
@@ -137,7 +172,7 @@ strong {
 
 main,
 .site-footer :is(p, nav) {
-    width: min(100% - 2rem, 40rem);
+    width: min(100% - 2rem, var(--column));
     margin-inline: auto;
 }
 
@@ -145,7 +180,7 @@ main,
     position: absolute;
     z-index: 2;
     top: 0.5rem;
-    margin-inline: max(1rem, 50% - 20rem);
+    margin-inline: var(--edge);
     padding: 0.5rem 1rem;
     background: var(--color-bg);
 
@@ -164,7 +199,7 @@ main,
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem max(1rem, 50% - 20rem);
+    padding: 0.5rem var(--edge);
     border-bottom: 1px solid var(--color-rule);
     background: var(--color-bg);
 }
@@ -198,8 +233,9 @@ main,
     }
 }
 
-/* Plain paper for a reader who asks for less transparency or their own colors. */
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+/* Plain paper for a reader who asks for less transparency, more contrast or
+   their own colors. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     .site-header {
         background: var(--color-bg);
 
@@ -271,19 +307,22 @@ main,
 }
 
 /* The feeds' buttons are orange, as the feed's symbol is all over the web: the
-   orange of Ferris, the crab of the logo, with white on it. Under the pointer,
-   and while its menu is open, a button takes the page's background, with orange
-   on it. A feed's button says ATOM or RSS. Its line is as high as the drawing of
-   the other buttons, 18px, so all the buttons have one height. */
+   deeper shade of Ferris's orange, with white on it. Under the pointer, and
+   while its menu is open, a button takes the page's background, with the
+   title's rust in its letters and its line: the brand's orange on the light
+   paper would be under 4.5:1. A feed's button says ATOM or RSS. Its line of
+   text is as high as the drawing of the other buttons, 18px, so all the
+   buttons have one height. */
 .site-nav .feed-badge,
 .feed-menu summary {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
+    border-color: var(--color-accent-fill);
+    background: var(--color-accent-fill);
     color: var(--color-on-accent);
 
     &:hover {
+        border-color: currentColor;
         background: var(--color-bg);
-        color: var(--color-accent);
+        color: var(--color-title);
         text-decoration: none;
     }
 }
@@ -298,10 +337,14 @@ main,
     text-transform: uppercase;
 }
 
+/* Only a pointer that can hover recolors the button: on a touch screen, the
+   hover would stay after the tap that switches the theme. */
 .theme-toggle {
-    &:hover {
-        border-color: currentColor;
-        color: var(--color-link);
+    @media (hover: hover) {
+        &:hover {
+            border-color: currentColor;
+            color: var(--color-link);
+        }
     }
 
     & svg {
@@ -332,8 +375,9 @@ main,
     }
 
     &[open] summary {
+        border-color: currentColor;
         background: var(--color-bg);
-        color: var(--color-accent);
+        color: var(--color-title);
 
         /* While the menu is open, a cover that is part of its button lies over
            the screen, unseen, so a click anywhere beside the menu closes it. */
@@ -352,7 +396,7 @@ main,
         position: absolute;
         z-index: 2;
         top: calc(100% + 0.5rem);
-        right: max(1rem, 50% - 20rem);
+        right: var(--edge);
         margin-left: 1rem;
         padding: 0.5rem;
         border: 1px solid var(--color-rule);
@@ -404,6 +448,24 @@ main,
     }
 }
 
+/* A phone narrower than 360px: a little less room between the menu's links,
+   and their letters a little smaller, so that they and both buttons still fit
+   one row. */
+@media screen and (width < 22.5rem) {
+    .site-nav {
+        gap: 0.375rem;
+    }
+
+    .site-nav > ul {
+        margin-right: 0;
+        column-gap: 0.875rem;
+    }
+
+    .site-nav a {
+        font-size: 0.9375rem;
+    }
+}
+
 /* Content: the HTML that Markdown produces */
 
 main {
@@ -413,7 +475,10 @@ main {
 
 h1,
 h2,
-h3 {
+h3,
+h4,
+h5,
+h6 {
     font-weight: 600;
     line-height: 1.25;
     text-wrap: balance;
@@ -428,19 +493,34 @@ h1 {
 }
 
 h2 {
-    margin: 3rem 0 0.75rem;
+    margin: 2.5rem 0 0.75rem;
     color: var(--color-heading);
     font-size: 1.375rem;
 }
 
+/* A step above the body's size, which is 1.125rem at most. */
 h3 {
     margin: 2rem 0 0.5rem;
     color: var(--color-subheading);
-    font-size: 1.125rem;
+    font-size: 1.25rem;
 }
 
 h2 + h3 {
     margin-top: 0;
+}
+
+/* Right under the title, or the line under it, a section starts closer. */
+:is(h1, .byline, .news-feeds) + h2 {
+    margin-top: 2rem;
+}
+
+/* The Markdown's three lower levels of heading: semibold lines at the body's
+   size, in the text's color. */
+h4,
+h5,
+h6 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1em;
 }
 
 main :is(p, ul, ol),
@@ -449,6 +529,12 @@ pre {
 }
 
 main {
+    /* Where the browser can, an opening quote or bracket hangs out of the
+       column. */
+    & p {
+        hanging-punctuation: first;
+    }
+
     & :is(ul, ol) {
         padding-left: 1.5rem;
     }
@@ -489,29 +575,44 @@ li {
     }
 }
 
+/* A quote stands beside a bar of the title's rust, mixed 35% into the paper:
+   another voice, in no new color. */
 blockquote {
     margin: 1.5rem 0;
-    padding-left: 1rem;
-    border-left: 1px solid var(--color-muted);
+    padding-left: 1.125rem;
+    border-left: 3px solid color-mix(in srgb, var(--color-title) 35%, var(--color-bg));
 }
 
 code,
 pre {
-    background: var(--color-surface);
     font-family: var(--font-mono);
 }
 
+/* Inline code: a small chip a step further from the paper than the band,
+   with its fill and corners on each line it breaks across. A link in it keeps
+   4.5:1 on the chip. */
 code {
     padding: 0.1em 0.3em;
+    border-radius: calc(var(--radius) / 2);
+    background: var(--color-code);
     font-size: 0.875em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
 
+/* A block of code: the band's color in a hairline frame, with no chip for
+   the code inside. */
 pre {
     overflow-x: auto;
     padding: 1rem;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius);
+    background: var(--color-surface);
 
     & code {
         padding: 0;
+        border-radius: 0;
+        background: none;
     }
 }
 
@@ -584,8 +685,9 @@ pre {
 
         /* Room at the right keeps the italic's last stroke in the shading. The
            orange end is 3:1 on the light band, enough for a word this large.
-           Under the highlight of a selection, the shaded word would fade:
-           selected, it has a color of its own instead, and no highlight. */
+           Its letters are transparent, to let the shading through: selected,
+           they take the title's rust, not the text's color, on the selection's
+           tint. */
         & em {
             padding-right: 0.08em;
             color: var(--color-title);
@@ -622,14 +724,27 @@ pre {
         }
     }
 
+    /* The next steps, 1.5rem apart on a row. A link that wraps sits right
+       under the button, apart from it by its own padding. Only the last
+       paragraph: the 404 page's first one is hidden, and a flex box would show
+       it. */
+    & > p:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 1.5rem;
+    }
+
     & a {
-        display: inline-block;
-        margin-right: 1.25rem;
         padding: 0.5rem 0;
         font-weight: 500;
 
+        /* The first is a button. Its border shows only where forced colors drop
+           its fill, and keeps its shape there; its padding is 1px short to make
+           up for it. */
         &:first-child {
-            padding: 0.5rem 1.25rem;
+            padding: calc(0.5rem - 1px) calc(1.25rem - 1px);
+            border: 1px solid transparent;
             border-radius: var(--radius);
             background: var(--color-link);
             color: var(--color-bg);
@@ -667,7 +782,6 @@ pre {
     & li {
         margin: 0;
         padding: 0.75rem 0;
-        text-wrap: pretty;
 
         @media (width >= 40rem) {
             display: grid;
@@ -696,7 +810,67 @@ pre {
     }
 }
 
+/* Back buttons: from a post to the news list, and on the 404 page to the page
+   before. A small button in the style of the bar's: a hairline, and under the
+   pointer a fill in a tint of the link color. */
+
+.back-link {
+    margin: 0 0 1rem;
+
+    & :is(a, button) {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.375rem;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--color-rule);
+        border-radius: var(--radius);
+        background: none;
+        color: var(--color-link);
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        line-height: 1.6;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            border-color: color-mix(in srgb, var(--color-link) 45%, var(--color-rule));
+            background: color-mix(in srgb, var(--color-link) 10%, var(--color-bg));
+            color: var(--color-link-hover);
+        }
+    }
+}
+
+main > .back-link-end {
+    margin-top: 2.5rem;
+}
+
 /* 404: Ferris in a compass ring, a rustc-style E0404 note, and wayfinding cards */
+
+/* The page's band is the home page's. Its back button, when the script shows
+   it, heads the band, over the heading, at the left of Ferris on a wider
+   screen. */
+.not-found-hero {
+    & > .back-link {
+        grid-column: 1;
+        grid-row: 1;
+        margin-bottom: 1rem;
+    }
+
+    @media (width >= 40rem) {
+        & h1 {
+            grid-row: 2;
+        }
+
+        & > p:last-child {
+            grid-row: 3;
+        }
+
+        & .not-found-art {
+            grid-row: 1 / span 3;
+        }
+    }
+}
 
 .not-found-art {
     position: relative;
@@ -737,7 +911,7 @@ pre {
     padding: 0.125rem 0.5rem;
     border: 2px solid var(--color-surface);
     border-radius: 999px;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     color: var(--color-on-accent);
     font-family: var(--font-mono);
     font-size: 0.75rem;
@@ -754,8 +928,11 @@ pre {
     border-radius: var(--radius);
     background: var(--color-surface);
 
+    /* The card frames the block. */
     & pre {
         margin: 0;
+        border: 0;
+        border-radius: 0;
         font-size: 0.875rem;
         line-height: 1.55;
     }
@@ -825,6 +1002,7 @@ pre {
     }
 
     & a {
+        position: relative;
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -854,16 +1032,20 @@ pre {
         }
     }
 
+    /* The arrow stands in the card's top right corner, on the title's first
+       line but out of its flow, so the title's underline does not reach it,
+       and a long title keeps clear of it. */
     & strong {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
         margin-bottom: 0.25rem;
+        padding-right: 1.5em;
         color: var(--color-link);
         font-weight: 600;
 
         &::after {
             content: "\2192";
+            position: absolute;
+            top: 1rem;
+            right: 1.125rem;
             color: var(--color-muted);
             transition: translate 0.15s ease, color 0.15s ease;
         }
@@ -875,10 +1057,14 @@ pre {
         line-height: 1.45;
     }
 
+    /* Without motion, the arrow takes the hover's color but stays in place. */
     @media (prefers-reduced-motion: reduce) {
         & a,
         & strong::after {
             transition: none;
+        }
+
+        & a:is(:hover, :focus-visible) strong::after {
             translate: none;
         }
     }
@@ -891,8 +1077,10 @@ pre {
     border-top: 1px solid var(--color-rule);
     background: var(--color-surface);
 
+    /* The license line, then the links: a little more room between the two
+       than between the lines of either, so they read as two groups. */
     & p {
-        margin-block: 0 0.25rem;
+        margin-block: 0 0.5rem;
     }
 
     & a {
@@ -904,46 +1092,62 @@ pre {
         }
     }
 
-    /* The license line, and in release builds the release's version on its
-       right, which stays there as the line wraps on a narrow screen. */
+    /* The license, the source and, in release builds, the release's version,
+       as far apart as the links below, with a dot in the middle of each gap. A
+       part too long for its line starts the next one, and the dot before it,
+       which would hang out of the column, is clipped, short of a focus ring.
+       The second `content` keeps the dots from screen readers. */
     & .footer-meta {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
-        justify-content: space-between;
-        gap: 0.75rem;
+        column-gap: 1.25rem;
+        clip-path: inset(-1rem -1rem -1rem -6px);
+
+        & > * {
+            position: relative;
+        }
+
+        & > * + *::before {
+            content: "\00B7";
+            content: "\00B7" / "";
+            position: absolute;
+            left: -0.625rem;
+            translate: -50%;
+            color: var(--color-muted);
+        }
     }
 
-    /* The version, in a flat tint of the link color. Its border is clear, and
-       shows only where forced colors drop the fill. */
+    /* The version: a link like the others, in the code font at the size of
+       inline code. */
     & .release {
-        flex: none;
-        padding: 0.125rem 0.5rem;
-        border: 1px solid transparent;
-        border-radius: calc(var(--radius) / 2);
-        background: color-mix(in srgb, var(--color-link) 10%, var(--color-bg));
-        color: var(--color-link);
         font-family: var(--font-mono);
-        font-size: 0.8125rem;
-        font-weight: 500;
-        line-height: 1.5;
-        text-decoration: none;
-
-        &:hover {
-            background: color-mix(in srgb, var(--color-link) 18%, var(--color-bg));
-            color: var(--color-link-hover);
-            text-decoration: none;
-        }
+        font-size: 0.875em;
     }
 }
 
-/* Paper drops the button's fill, and the shading that colors the italic word,
-   which takes a plain color. */
+/* Paper drops the band, the button's fill and its padding, and the shading
+   that colors the italic word, which takes a plain color. Without its fill,
+   the band's shadow would still print, as strips at the sides. Paper shows,
+   small and in the muted color, where each outside link goes, keeps a heading,
+   or a photo's label, on the page of what follows it, and does not split a
+   photo, a block of code, a quote or a row of the news. The buttons that only
+   work on a screen are left out. */
 
 @media print {
+    .site-hero {
+        background: none;
+        box-shadow: none;
+    }
+
     .site-hero a:first-child,
     .not-found-badge {
         background: none;
         color: var(--color-text);
+    }
+
+    .site-hero a:first-child {
+        padding-inline: 0;
     }
 
     .site-hero h1 em {
@@ -951,8 +1155,33 @@ pre {
         color: var(--color-title);
     }
 
+    main a[href^="http"]::after {
+        content: " (" attr(href) ")";
+        color: var(--color-muted);
+        font-size: 0.875em;
+        overflow-wrap: anywhere;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    main p:has(> strong:only-child):has(+ p > img) {
+        break-after: avoid;
+    }
+
+    img,
+    pre,
+    blockquote,
+    .news-list li {
+        break-inside: avoid;
+    }
+
     .feed-menu,
-    .theme-toggle {
+    .theme-toggle,
+    .back-link {
         display: none;
     }
 }

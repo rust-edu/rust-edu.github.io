@@ -23,8 +23,9 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 
 - `content/`: Markdown pages (`_index.md` for `/` and section indexes, `<slug>.md` for pages) and co-located static
   assets (PDFs, LaTeX).
-- `layouts/`: HTML templates (`layout.html` outer wrapper + `home.html`, `page.html`, `section.html`, `news.html`,
-  `404.html`). `layout.html` holds the theme toggle's two inline scripts, the site's only JS.
+- `layouts/`: HTML templates (`layout.html` outer wrapper + `home.html`, `page.html`, `post.html`, `section.html`,
+  `news.html`, `404.html`). The site's only JS: the theme toggle's two inline scripts in `layout.html`, and the back
+  button's in `404.html`.
 - `static/`: `style.css` (plain CSS with light/dark token blocks), images (`static/images/`), `favicon.svg`, `CNAME`.
 - `site.yaml`: `base_url`, `title`, `description`, and `menu`, `hero` and `footer` link lists.
 - `urls.yaml`: `keep` (preserved public paths checked by `edu-cms check`) and `redirects` (`from` / `to` pairs).
@@ -32,15 +33,18 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
   website check, build and preview uses, including the Pages deploy, then the stages that check and build the site.
   `compose.yaml`: the preview, from the `serve` stage.
 - `scripts/`: the pin check (`check-edu-cms-pin.sh`) and the release scripts (`release-version.sh`, `release-settings.sh`);
-  `tests/`: their tests, the feed ID check and the release footer check.
+  `tests/`: their tests, the feed ID check and the release footer check; `tests/ui/`: the Playwright checks of the
+  pages.
 - `docs/`: Human guides (`new-post.md`, `editing.md`), `docs/ai/` (AI policy and
   [docs/ai/new-post.md](docs/ai/new-post.md)), and `docs/design/` (historical plans and research notes).
 - `public/`, `site/`, `preview/`: Build outputs, ignored by git. **Never edit them.**
 
 ## Commands and workflow
 
-- `make check` from the repository root runs the guards, the website check in Docker with the pinned `edu-cms`, and
-  the tests of the pin check and the release scripts. **Must pass before a change is done.** It needs Docker.
+- `make check` from the repository root runs the guards, the website check in Docker with the pinned `edu-cms`, the
+  tests of the pin check and the release scripts, and `make test-ui`, the Playwright checks of `tests/ui/` (contrast,
+  hover, theme button, layout) on a preview of their own at port 1112. **Must pass before a change is done.** It
+  needs Docker and uv. CI does not run `make test-ui`.
 - `make guards` validates, offline, that `Dockerfile` has exactly one `FROM` line of `ghcr.io/rust-edu/edu-cms`, with
   a release version tag and a `sha256` digest, and `FROM check AS live`. `make guard-release`, which `make ci-site`
   and the Pages deploy run, fetches the `image-digest.txt` of that release of rust-edu-cms and fails unless it names
@@ -118,4 +122,5 @@ of `Dockerfile` pins by tag and digest. Make generator changes there, not here; 
 - Add new checks as targets in `Makefile`, not inline in `.github/workflows/ci.yml`, so they run locally too.
 - Add any new top-level file or folder needed by the Docker build to both `.dockerignore` and `Dockerfile`. Docker
   gets the generator only from the pinned `edu-cms` image.
-- Keep GitHub Actions pinned by commit SHA and Docker images pinned by digest.
+- Keep GitHub Actions pinned by commit SHA, Docker images pinned by digest, and the Python packages of `tests/ui/`
+  pinned to exact versions in `pyproject.toml` and `uv.lock` (Dependabot proposes updates of all three weekly).

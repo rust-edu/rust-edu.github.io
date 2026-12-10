@@ -26,6 +26,7 @@ The file must begin on line 1 with `---` and close the header with `---`:
 ```markdown
 ---
 title: Rust Week 2027
+template: post.html
 date: 2027-03-01
 authors:
   - Jane Doe
@@ -34,6 +35,7 @@ authors:
 
 - **Allowed keys** (every other key is rejected by `edu-cms check`):
   - `title` (required): non-blank single-line scalar; rendered as the page's `<h1>`.
+  - `template` (required): exactly `post.html`, the layout of a news post, which links back to `/news/`.
   - `date` (required): valid calendar date >= `1900-01-01` formatted strictly as `YYYY-MM-DD`.
   - `authors` (required): block list of non-blank author names, one per line indented with two spaces and `- `.
   - `draft` (optional): `true` (or omit the key when publishing).
@@ -96,6 +98,7 @@ Write the body immediately after the closing `---` using only the accepted Commo
 ```markdown
 ---
 title: Rust Week 2027
+template: post.html
 date: 2027-03-01
 authors:
   - Jane Doe

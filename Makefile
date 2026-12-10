@@ -2,6 +2,7 @@
 # `make` alone runs `check`, since `serve` runs until it is stopped.
 .PHONY: check check-site build serve guards guard-pin guard-release guard-live
 .PHONY: ci ci-site preview site test-pin test-release
+.PHONY: test-ui screenshots serve-ui
 
 # The generator, edu-cms, runs from the image of a rust-edu-cms release that the Dockerfile pins,
 # the one that builds the live site: Docker runs it on Linux and on macOS alike. To run another
@@ -22,7 +23,7 @@ BASE_URL_GIVEN = $(filter command line,$(origin BASE_URL))
 RELEASE_ARGS = $(foreach name,RELEASE_VERSION RELEASE_COMMIT RELEASE_DATE RELEASE_REPOSITORY,\
   $(if $(filter command line,$(origin $(name))),--build-arg $(name)="$$$(name)"))
 
-check: guards check-site test-pin test-release ## Check the pin, the website with the pinned edu-cms, and the scripts
+check: guards check-site test-pin test-release test-ui ## Check the pin, the website with the pinned edu-cms, the scripts, and the pages in a browser
 
 check-site: ## Check the website, its fork feed URLs, a release's footer and, in Docker, two builds that must be the same
 ifeq ($(EDU_CMS),)
@@ -80,3 +81,32 @@ preview: ## Build the site with its drafts into preview/, as CI does for each pu
 site: ## Build the live site into site/, as the release workflow does for GitHub Pages
 	docker build --target site \
 	  $(if $(BASE_URL_GIVEN),$${BASE_URL:+--build-arg BASE_URL="$$BASE_URL"}) $(RELEASE_ARGS) -o site .
+
+# The checks of tests/ui in Chromium, with Playwright for Python, part of `check` but not of CI. They
+# need uv. They start a preview of their own, `serve-ui`, at UI_PORT, and stop it when they are done,
+# so a `make serve` at 1111 goes on as it is; a server that already answers at UI_PORT is used as is.
+# The first run, and the first after the lock file changes, installs the packages of uv.lock and
+# Playwright's Chromium.
+UI_PORT ?= 1112
+
+tests/ui/.venv/.installed: tests/ui/pyproject.toml tests/ui/uv.lock
+	cd tests/ui && uv sync --locked && uv run --locked playwright install chromium
+	touch $@
+
+test-ui: tests/ui/.venv/.installed ## Check contrast at rest and under the pointer, the theme button and the layout in Chromium with Playwright (needs uv)
+	cd tests/ui && UI_PORT=$(UI_PORT) uv run --locked pytest
+
+# The label names the folder, as in `make screenshots SHOTS_LABEL=before`; it is `current` by default.
+screenshots: tests/ui/.venv/.installed ## Save screenshots of the key pages into tests/ui/screenshots/SHOTS_LABEL/ (needs uv)
+	cd tests/ui && UI_PORT=$(UI_PORT) uv run --locked pytest -m screenshots
+
+# The preview that the checks of tests/ui start: the site and its drafts at UI_PORT, from the pinned
+# image, or from EDU_CMS when it is given. `docker run --init` passes the checks' stop to edu-cms,
+# and `--rm` takes the container away.
+serve-ui:
+ifeq ($(EDU_CMS),)
+	docker run --rm --init -p 127.0.0.1:$(UI_PORT):1111 -v "$(CURDIR):/site:ro" $(EDU_CMS_IMAGE) \
+	  serve --drafts --bind 0.0.0.0:1111
+else
+	$(EDU_CMS_RUN) serve --drafts --bind 127.0.0.1:$(UI_PORT)
+endif

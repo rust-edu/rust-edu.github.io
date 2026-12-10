@@ -1,0 +1,8 @@
+{# A news post, which names this layout in its header: page.html with a way back to the news list, above the title and after the post. #}
+<p class="back-link"><a href="/news/"><span aria-hidden="true">&larr;</span> All news</a></p>
+<h1>{{ page.title }}</h1>
+{% if page.authors %}{% if page.date %}
+<p class="byline">{{ page.authors }} on <time datetime="{{ page.date }}">{{ page.date_display }}</time></p>
+{% endif %}{% endif %}
+{{ page.content | safe }}
+<p class="back-link back-link-end"><a href="/news/"><span aria-hidden="true">&larr;</span> Back to all news</a></p>
