@@ -1,5 +1,6 @@
 ---
 title: "Campus Tour: Rust Africa"
+template: post.html
 date: 2025-06-01
 authors:
   - Mordecai Etukudo

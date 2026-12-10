@@ -37,6 +37,7 @@ Each file starts with a short YAML header between two `---` lines:
 ```markdown
 ---
 title: Rust Week 2027
+template: post.html
 date: 2027-03-01
 authors:
   - Jane Doe
@@ -50,7 +51,7 @@ The text of the page starts here.
 | `date` | news posts | `YYYY-MM-DD`, a day of the calendar from 1900 on; the news list and the feeds are sorted by it, newest first, so every news post needs one. The feeds give it as the post's time, at midnight UTC. |
 | `authors` | news posts | One name per line, none of them empty or only spaces; shown in the byline as "A and B on Mar 1, 2027". |
 | `draft` | every file but the home page | `draft: true` keeps the page off the live site, and in an `_index.md` everything in its folder too; pull request builds still include it at its address, but the news list leaves it out. |
-| `template` | `content/news/_index.md` | The layout of the news list, a file of `layouts/`. |
+| `template` | `content/news/_index.md`, news posts | A file of `layouts/`: `news.html`, the news list, in `content/news/_index.md`; `post.html`, a post with links back to the news list, in each post. |
 | `sort_by` | `content/news/_index.md` | `date`, the only value. The pages of a section with it that are not drafts are the posts of the feeds, `/atom.xml` and `/rss.xml`. |
 | `redirect_to` | an `_index.md` | The full address, starting with `https://`, that the section forwards to (prefer `redirects` in `urls.yaml`, which needs no folder in `content/`). |
 

@@ -5,3 +5,10 @@ public.tmp/
 preview/
 /site/
 /public/
+
+# The Playwright checks of tests/ui: their Python environment and caches, results and screenshots.
+/tests/ui/.venv/
+/tests/ui/.pytest_cache/
+/tests/ui/**/__pycache__/
+/tests/ui/test-results/
+/tests/ui/screenshots/

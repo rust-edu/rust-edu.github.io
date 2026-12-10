@@ -1,5 +1,6 @@
 ---
 title: Announcing the 2026 Rust-Edu Refresh and CFP
+template: post.html
 date: 2026-04-26
 authors:
   - Mordecai Etukudo

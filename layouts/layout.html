@@ -73,11 +73,14 @@
     </main>
 
     <footer class="site-footer">
-        <p class="footer-meta"><span>Content licensed <a href="https://creativecommons.org/share-your-work/public-domain/cc0/">CC0</a>.
-            Source on <a href="https://github.com/rust-edu/rust-edu.github.io">GitHub</a>.</span>
+        {# The parts of this line, which style.css sets apart with dots. #}
+        <p class="footer-meta">
+            <span>Content licensed <a href="https://creativecommons.org/share-your-work/public-domain/cc0/">CC0</a></span>
+            <span>Source on <a href="https://github.com/rust-edu/rust-edu.github.io">GitHub</a></span>
             {% if site.release %}
-            {# The release that this site is, which only the release workflow writes into site.yaml. #}
-            <a class="release" href="{{ site.release.url }}" aria-label="Release {{ site.release.tag }}">{{ site.release.tag }}</a>
+            {# The release that this site is, which only the release workflow writes into site.yaml: its version
+               alone ends the line, and its label tells a screen reader what the number is. #}
+            <span><a class="release" href="{{ site.release.url }}" aria-label="Release {{ site.release.tag }}">{{ site.release.tag }}</a></span>
             {% endif %}
         </p>
         <nav aria-label="More links">

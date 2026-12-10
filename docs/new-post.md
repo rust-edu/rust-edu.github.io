@@ -11,6 +11,7 @@ themselves. You need a GitHub account, and nothing installed.
 ```markdown
 ---
 title: Rust Week 2027
+template: post.html
 date: 2027-03-01
 authors:
   - Jane Doe
@@ -31,7 +32,7 @@ to write one yourself, or give your notes to the [news-post skill or chat prompt
 
 ## 1. Start the file
 
-**[Start a new post on GitHub](https://github.com/rust-edu/rust-edu.github.io/new/main?filename=content/news/your-post-name.md&value=---%0Atitle%3A%20Your%20title%0Adate%3A%20YYYY-MM-DD%0Aauthors%3A%0A%20%20-%20Your%20Name%0A---%0AThe%20first%20paragraph%20of%20your%20post.%0A%0A%23%23%20A%20heading%0A%0AMore%20of%20your%20post.%0A)** opens GitHub's editor with the header already in the file. Change
+**[Start a new post on GitHub](https://github.com/rust-edu/rust-edu.github.io/new/main?filename=content/news/your-post-name.md&value=---%0Atitle%3A%20Your%20title%0Atemplate%3A%20post.html%0Adate%3A%20YYYY-MM-DD%0Aauthors%3A%0A%20%20-%20Your%20Name%0A---%0AThe%20first%20paragraph%20of%20your%20post.%0A%0A%23%23%20A%20heading%0A%0AMore%20of%20your%20post.%0A)** opens GitHub's editor with the header already in the file. Change
 `your-post-name.md`, in the box above the text, to the name of your post.
 
 To start it by hand instead, open the folder `content/news/` on GitHub and choose *Add file → Create new file*.
@@ -49,6 +50,7 @@ The file starts with a header between two lines of `---`:
 | Line | What to write |
 |---|---|
 | `title:` | The title of the post. Put it in double quotes when it contains `: ` or ` #`, ends with `:`, or starts with punctuation: `title: "Campus Tour: Rust Africa"`. |
+| `template:` | `post.html`, as it is: the layout of a post, which links back to the news list. |
 | `date:` | The day of the post, as year, month and day: `2027-03-01`. The news list is sorted by it, newest first. |
 | `authors:` | Who wrote it: one name per line, each after two spaces and `- ` (put a name in double quotes if it has `: ` or ` #`, or starts with punctuation). |
 | `draft: true` | Only while the post is not ready: it keeps the post off the live site. Take the line out to publish. |

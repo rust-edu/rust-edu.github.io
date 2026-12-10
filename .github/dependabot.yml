@@ -1,7 +1,9 @@
 # Pull requests that keep the pinned versions current, each week: the actions, whose pins are
 # commits with their version in a comment on the same line, in one pull request; and the generator,
 # the edu-cms image that the Dockerfile pins by tag and digest, in another. A new release of
-# rust-edu-cms thus arrives as a pull request whose checks and site-preview use it.
+# rust-edu-cms thus arrives as a pull request whose checks and site-preview use it. A third keeps
+# Playwright and pytest current, which the checks of tests/ui pin to exact versions in pyproject.toml
+# and uv.lock; `make test-ui` installs the matching Chromium when the lock file changes.
 version: 2
 
 updates:
@@ -17,3 +19,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+
+  - package-ecosystem: "uv"
+    directory: "/tests/ui"
+    schedule:
+      interval: "weekly"
+    groups:
+      playwright:
+        patterns: ["*"]

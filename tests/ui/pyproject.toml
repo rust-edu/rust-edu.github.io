@@ -1,0 +1,41 @@
+# The checks of the rendered site in Chromium, with Playwright for Python and pytest: see
+# README.md. Not a package: uv installs the pinned versions of uv.lock into .venv here, and
+# `make test-ui` runs them. Dependabot proposes new versions of the three each week.
+[project]
+name = "rust-edu-ui-tests"
+version = "0"
+description = "Browser checks of the rendered site: contrast, hover, theme button, layout, and screenshots for review"
+# 3.11 is the oldest Python that its makers still fix; Playwright, pytest and greenlet ship
+# wheels for each Python from there to 3.15.
+requires-python = ">=3.11"
+dependencies = [
+    "playwright==1.65.3",
+    "pytest==9.2.0",
+    "pytest-playwright==0.10.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["."]
+pythonpath = ["."]
+# This list replaces pytest's own.
+norecursedirs = [".*", "__pycache__", "screenshots", "test-results"]
+# Chromium only. A failed check keeps its trace in test-results/ here (conftest.py ties it to
+# this folder), for `playwright show-trace`. The screenshots are a set of their own, which
+# `-m screenshots` selects; a later -m wins.
+addopts = [
+    "--strict-markers",
+    "-ra",
+    "--browser", "chromium",
+    "--tracing", "retain-on-failure",
+    "-m", "not screenshots",
+]
+markers = [
+    "screenshots: full-page screenshots of the key pages for review; run alone with -m screenshots",
+    "light_only: a check that does not depend on the theme, skipped in the dark variants",
+    "desktop_only: a check of the desktop variants only, skipped on the phone",
+]
+xfail_strict = true
