@@ -4,7 +4,7 @@
 # pins the image, since tags are re-pushed. Every check, preview and build of the site, and the
 # deploy, use this line: `make guards` checks its form, `make guard-release` that the digest is the
 # one that the release published, and Dependabot proposes each new release, tag and digest together.
-FROM ghcr.io/rust-edu/edu-cms:0.2.0@sha256:73808171f7912227cdc4fd69967c91076a431edd63824cc31925c683478b7556 AS edu-cms
+FROM ghcr.io/rust-edu/edu-cms:0.2.2@sha256:26ca7bca0289073b53fbf6ddd45f03ff78aa7838eb1f01328e41fa407b769ee4 AS edu-cms
 
 # Check every page, the footer of a release and a fork's feed IDs, then build the site twice to see
 # that both builds are the same. Editing a page reuses the image above.
