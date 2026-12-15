@@ -9,7 +9,7 @@ description = "Browser checks of the rendered site: contrast, hover, theme butto
 # wheels for each Python from there to 3.15.
 requires-python = ">=3.11"
 dependencies = [
-    "playwright==1.65.3",
+    "playwright==1.66.0",
     "pytest==9.2.0",
     "pytest-playwright==0.10.0",
 ]
